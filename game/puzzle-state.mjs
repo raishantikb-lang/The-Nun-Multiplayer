@@ -1,7 +1,7 @@
 // Original-rule adaptation. Geometry, exact scene spawn slots and AI integration are separate.
 // Original level3 MonoBehaviour 6801 references two nail transforms: 2840 and 2841.
 export function initialPuzzle() {
-  return {revision:0,doors:{},positions:{},power:false,shutters:false,locker:false,nails:[],trapdoor:false,mascot:false,pieces:[],nunState:"roaming",prayerUntil:0,safeKeyTaken:false,safe:"locked",escaped:false,held:{},items:{cable:"scene",code:"scene",crowbar:"scene",goat:"scene",blanket:"scene",scissors:"locker",wings:"mascot",safeKey:"waist",masterKey:"safe"},day:1,gameOver:false};
+  return {revision:0,doors:{},positions:{},props:{},power:false,shutters:false,locker:false,nails:[],trapdoor:false,mascot:false,pieces:[],nunState:"roaming",prayerUntil:0,safeKeyTaken:false,safe:"locked",escaped:false,held:{},items:{cable:"scene",code:"scene",crowbar:"scene",goat:"scene",blanket:"scene",scissors:"locker",wings:"mascot",safeKey:"waist",masterKey:"safe"},day:1,gameOver:false};
 }
 
 export function applyPuzzle(s, player, action, host, now) {
@@ -11,10 +11,11 @@ export function applyPuzzle(s, player, action, host, now) {
   if(s.escaped||s.gameOver)return fail("Game finished");
   const held=()=>s.held[player]||null;
   const consume=(item,where)=>{delete s.held[player];s.items[item]=where;};
-  s.doors ||= {};s.positions ||= {};
+  s.doors ||= {};s.positions ||= {};s.props ||= {};for(const n of [1873,1955,2049,2051,2480,2484,2633,2748,2781,2884,2940,3079,9001]){const k="book:"+n;if(!(k in s.items))s.items[k]="scene";}
   const pos=value=>Array.isArray(value)&&value.length===3&&value.every(v=>typeof v==="number"&&Number.isFinite(v)&&Math.abs(v)<500)?value:null;
   const remember=(item,value)=>{const p=pos(value);if(p)s.positions[item]=p;};
   switch(action.type){
+    case "prop": {const id=action.id,p=pos(action.position);if(!p||typeof id!=="string"||!(/^(box:(1756|2481|3102|3105)|picture:(1732|1779|2020|2162|2164|2179|2248|2319|2547|2566|2650|2822|2926|2958|3034|3066|3129))$/.test(id)))return fail("Invalid object");if(id.startsWith("picture:")&&s.props[id])return fail("");s.props[id]={p,fallen:id.startsWith("picture:")};return success();}
     case "door": {
       if(typeof action.group!=="string"||!(/^(door:[0-9]+|window|lockerDoor)$/.test(action.group)))return fail("Invalid door");
       if(action.group==="lockerDoor"&&!s.locker)return fail("Locker Code required");
