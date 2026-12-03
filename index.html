@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>The Nun Multiplayer</title>
+<style>
+:root{color-scheme:dark;font-family:Arial,sans-serif;background:#090a0c;color:#eee}*{box-sizing:border-box}body{margin:0;min-height:100vh;background:radial-gradient(ellipse at top,#202326,#090a0c 65%)}button,input{font:inherit}button{background:#a51f27;border:1px solid #d64b50;color:white;padding:12px 16px;border-radius:6px;font-weight:700;cursor:pointer}button.secondary{background:#25282c;border-color:#555}button:disabled{opacity:.45}main{max-width:1000px;margin:auto;padding:24px 16px}.brand{text-align:center;margin:16px 0 28px}.brand h1{font-family:Georgia,serif;letter-spacing:5px;font-size:clamp(26px,6vw,48px);margin:0;color:#eee;text-shadow:0 2px 16px #a51f2755}.brand p{color:#999;letter-spacing:3px;font-size:11px}.panel{background:#131619;border:1px solid #34383b;border-radius:10px;padding:18px;margin:12px 0;box-shadow:0 12px 40px #0005}.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}.row>*{flex:1}.field{background:#080a0c;border:1px solid #45494d;color:white;padding:12px;border-radius:6px;min-width:0;width:100%}h2{font-size:17px;margin:0 0 14px}.muted{color:#999;font-size:13px}.room{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:12px 0;border-top:1px solid #303438}.room:first-child{border-top:0}.room button{padding:8px 14px}#gamePanel{display:none}#gameCanvas{display:block;width:100%;aspect-ratio:16/10;background:#171a19;border:1px solid #555;border-radius:6px;touch-action:none}.hud{display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;margin:10px 0;color:#ddd;font-size:13px}.mobile{display:none;justify-content:space-between;align-items:end;margin-top:10px}.pad{display:grid;grid-template-columns:42px 42px 42px;grid-template-rows:42px 42px 42px;gap:4px}.pad button{padding:0;background:#272b2e;border-color:#555;touch-action:none}.pad button:nth-child(1){grid-column:2}.pad button:nth-child(2){grid-column:1;grid-row:2}.pad button:nth-child(3){grid-column:2;grid-row:2}.pad button:nth-child(4){grid-column:3;grid-row:2}.pad button:nth-child(5){grid-column:2;grid-row:3}.hint{font-size:12px;color:#aaa;text-align:center;margin-top:10px}#status{color:#e2b5b5;min-height:20px;font-size:13px;margin-top:8px}.hidden{display:none!important}@media(max-width:650px){main{padding:12px}.panel{padding:13px}.mobile{display:flex}.brand{margin:10px 0 18px}.brand p{letter-spacing:1px}}
+</style>
+</head>
+<body>
+<main>
+<header class="brand"><h1>THE NUN</h1><p>MULTIPLAYER · HORROR AT SCHOOL</p></header>
+<section id="lobby">
+<div class="panel"><h2>CREATE A ROOM</h2><div class="row"><button id="publicCreate">Create Public Room</button><button class="secondary" id="privateCreate">Create Private Room</button></div><p class="muted">Public rooms appear in the browser. Private rooms use a six-character code. Maximum 2 players per room.</p><div id="created" class="hidden"></div></div>
+<div class="panel"><h2>PUBLIC ROOMS</h2><div id="rooms"><p class="muted">Loading rooms…</p></div><button class="secondary" id="refresh">Refresh list</button></div>
+<div class="panel"><h2>JOIN PRIVATE ROOM</h2><div class="row"><input id="code" class="field" maxlength="6" placeholder="ENTER CODE" autocomplete="off"><button id="joinCode">Join Room</button></div></div>
+<div id="status" role="status"></div>
+</section>
+<section id="gamePanel" class="panel">
+<div class="row" style="justify-content:space-between"><h2 id="roomTitle">SCHOOL</h2><button class="secondary" id="leave">Leave Room</button></div>
+<div class="hud"><span id="players">Players: 1/2</span><span id="objective">Find the brass key.</span><span id="danger">The Nun is roaming…</span></div>
+<canvas id="gameCanvas" width="800" height="500" aria-label="Top-down school game"></canvas>
+<div class="mobile"><div class="pad"><button data-dir="up">▲</button><button data-dir="left">◀</button><button data-dir="down">▼</button><button data-dir="right">▶</button></div><button id="interact" class="secondary">INTERACT</button></div>
+<div class="hint">Move: WASD / Arrow keys · Interact: E · Find the key, then reach the exit. Avoid the Nun.</div>
+<div id="gameMessage" class="hint">Stay quiet. She can hear you.</div>
+</section>
+</main>
+<script>
+const API = location.origin;
+const $ = id => document.getElementById(id);
+let socket=null, roomId=null, playerId=null, peers={}, x=3.5,y=3.5,facing=0, keyTaken=false, escaped=false, dead=false, lastSend=0, lastFrame=0, nun={x:15,y:9}, keys={}, touch={}, audioCtx=null;
+const map=[
+"####################",
+"#....#.............#",
+"#....#..####.......#",
+"#.......#..........#",
+"###.##..#..####.##..#",
+"#......##..........#",
+"#.####....##.####..#",
+"#.................E#",
+"#..####..####......#",
+"#......#...........#",
+"#......#..####.....#",
+"#.............#....#",
+"#....####........K.#",
+"####################"
+];
+const canvas=$("gameCanvas"),ctx=canvas.getContext("2d"),T=40;
+function say(s){$("status").textContent=s}
+async function api(path,data){const r=await fetch(API+path,{method:data?"POST":"GET",headers:data?{"Content-Type":"application/json"}:{},body:data?JSON.stringify(data):undefined});const j=await r.json().catch(()=>({}));if(!r.ok)throw Error(j.error||"Server error");return j}
+async function refreshRooms(){try{const d=await api("/api/rooms");$("rooms").innerHTML="";if(!d.rooms.length){$("rooms").innerHTML='<p class="muted">No public rooms yet. Create one and wait for another player.</p>';return}for(const r of d.rooms){const el=document.createElement("div");el.className="room";const label=document.createElement("span");label.textContent=r.name+" · "+r.players+"/2";const b=document.createElement("button");b.textContent="JOIN";b.onclick=()=>join(r.id);el.append(label,b);$("rooms").append(el)}}catch(e){$("rooms").innerHTML='<p class="muted">Server not deployed yet. Connect the game server to enable rooms.</p>';say(e.message)}}
+async function createRoom(priv){try{say("Creating room…");const d=await api("/api/rooms",{private:priv,name:"Abandoned School"});$("created").classList.remove("hidden");$("created").innerHTML=priv?'<p>Private room code: <strong style="font-size:24px;letter-spacing:4px">'+d.code+'</strong></p><p class="muted">Share this code with one friend.</p>':'<p>Public room created. It is now visible in the room browser.</p>';await connect(d.roomId)}catch(e){say(e.message)}}
+async function join(value,isCode=false){try{say("Joining room…");const d=await api("/api/join",isCode?{code:value}:{roomId:value});await connect(d.roomId)}catch(e){say(e.message)}}
+function connect(id){return new Promise((resolve,reject)=>{roomId=id;const proto=location.protocol==="https:"?"wss:":"ws:";socket=new WebSocket(proto+"//"+location.host+"/ws?room="+encodeURIComponent(id));const timer=setTimeout(()=>reject(Error("Connection timed out")),8000);socket.onopen=()=>{clearTimeout(timer);$("lobby").classList.add("hidden");$("gamePanel").style.display="block";$("roomTitle").textContent="ABANDONED SCHOOL · "+id;resetGame();resolve()};socket.onmessage=e=>{const d=JSON.parse(e.data);if(d.type==="welcome"){playerId=d.playerId;for(const p of d.players||[])peers[p.playerId]=p;updatePlayers()}if(d.type==="presence"){peers={};for(const p of d.players||[])if(p.playerId!==playerId)peers[p.playerId]=p;updatePlayers()}if(d.type==="peer-state"){peers[d.playerId]={x:d.x,y:d.y,facing:d.facing};}if(d.type==="event"){if(d.event==="key-picked"){keyTaken=true;$("objective").textContent="Key found. Reach the exit."; }if(d.event==="escaped")$("gameMessage").textContent="A player escaped!";if(d.event==="caught")$("gameMessage").textContent="The Nun caught a player."}};socket.onerror=()=>{clearTimeout(timer);reject(Error("Could not connect. Is the server deployed?"))};socket.onclose=()=>{if(roomId){$("gameMessage").textContent="Connection lost.";}}})}
+function resetGame(){x=3.5;y=3.5;keyTaken=false;escaped=false;dead=false;nun={x:15,y:9};peers={};$("objective").textContent="Find the brass key."; $("gameMessage").textContent="Stay quiet. She can hear you.";updatePlayers()}
+function updatePlayers(){$("players").textContent="Players: "+(1+Object.keys(peers).length)+"/2"}
+function send(o){if(socket&&socket.readyState===1)socket.send(JSON.stringify(o))}
+function wall(px,py){const tx=Math.floor(px),ty=Math.floor(py);return ty<0||ty>=map.length||tx<0||tx>=map[0].length||map[ty][tx]==="#"}
+function move(dx,dy,dt){const speed=3.2*dt;let nx=x+dx*speed,ny=y+dy*speed;if(!wall(nx+.2*Math.sign(dx),y)&&!wall(nx-.2*Math.sign(dx),y))x=nx;if(!wall(x,ny+.2*Math.sign(dy))&&!wall(x,ny-.2*Math.sign(dy)))y=ny;if(dx||dy)facing=Math.atan2(dy,dx)}
+function dist(a,b){return Math.hypot(a.x-b.x,a.y-b.y)}
+function step(dt){if(dead||escaped)return;let dx=0,dy=0;if(keys.ArrowUp||keys.w||touch.up)dy--;if(keys.ArrowDown||keys.s||touch.down)dy++;if(keys.ArrowLeft||keys.a||touch.left)dx--;if(keys.ArrowRight||keys.d||touch.right)dx++;if(dx||dy){const n=Math.hypot(dx,dy);move(dx/n,dy/n,dt)}
+let targets=[{x,y},...Object.values(peers)];let target=targets.sort((a,b)=>dist(nun,a)-dist(nun,b))[0];let vx=target.x-nun.x,vy=target.y-nun.y,n=Math.hypot(vx,vy)||1;let nx=nun.x+vx/n*1.15*dt,ny=nun.y+vy/n*1.15*dt;if(!wall(nx,ny)){nun.x=nx;nun.y=ny}else if(!wall(nx,nun.y))nun.x=nx;else if(!wall(nun.x,ny))nun.y=ny;
+if(dist(nun,{x,y})<.48){dead=true;$("gameMessage").textContent="SHE FOUND YOU. Refresh the room to try again.";send({type:"event",event:"caught"})}
+const tx=Math.floor(x),ty=Math.floor(y);if(map[ty]?.[tx]==="K"&&!keyTaken){keyTaken=true;$("objective").textContent="Key found. Reach the exit.";send({type:"event",event:"key-picked"})}if(map[ty]?.[tx]==="E"&&keyTaken){escaped=true;$("objective").textContent="YOU ESCAPED";$("gameMessage").textContent="You made it out of the school.";send({type:"event",event:"escaped"})}
+const now=performance.now();if(now-lastSend>65){send({type:"state",x,y,facing});lastSend=now}
+}
+function draw(){ctx.clearRect(0,0,800,500);for(let r=0;r<map.length;r++)for(let c=0;c<map[r].length;c++){let v=map[r][c],px=c*T,py=r*T;ctx.fillStyle=v==="#"?"#303536":"#77766d";ctx.fillRect(px,py,T,T);if(v==="#"){ctx.fillStyle="#444a49";ctx.fillRect(px+2,py+2,T-4,T-4)}else{ctx.fillStyle="#5b5a53";ctx.fillRect(px+3,py+3,T-6,T-6)}if(v==="K"){ctx.fillStyle="#e3bd48";ctx.font="24px Arial";ctx.fillText("⚿",px+10,py+29)}if(v==="E"){ctx.fillStyle=keyTaken?"#4b9862":"#8d3535";ctx.fillRect(px+5,py+5,T-10,T-10);ctx.fillStyle="white";ctx.font="12px Arial";ctx.fillText("EXIT",px+4,py+23)}}
+function person(px,py,color,label){ctx.fillStyle=color;ctx.beginPath();ctx.arc(px*T,py*T,11,0,Math.PI*2);ctx.fill();ctx.fillStyle="#fff";ctx.font="11px Arial";ctx.textAlign="center";ctx.fillText(label,px*T,py*T-17);ctx.textAlign="left"}
+for(const p of Object.values(peers))person(p.x,p.y,"#6ba7d9","PLAYER 2");person(x,y,"#6bd1ad","YOU");person(nun.x,nun.y,"#e5e5e5","THE NUN");ctx.fillStyle="#0008";ctx.fillRect(0,0,800,500);const g=ctx.createRadialGradient(x*T,y*T,65,x*T,y*T,290);g.addColorStop(0,"#0000");g.addColorStop(1,"#000c");ctx.fillStyle=g;ctx.fillRect(0,0,800,500);if(dead||escaped){ctx.fillStyle="#000b";ctx.fillRect(0,0,800,500);ctx.fillStyle=dead?"#c33":"#eee";ctx.font="bold 38px Georgia";ctx.textAlign="center";ctx.fillText(dead?"SHE CAUGHT YOU":"YOU ESCAPED",400,250);ctx.textAlign="left"}}
+function loop(t){const dt=Math.min((t-lastFrame)/1000||0,.04);lastFrame=t;if(socket&&socket.readyState===1)step(dt);draw();requestAnimationFrame(loop)}
+requestAnimationFrame(loop);
+window.addEventListener("keydown",e=>{keys[e.key]=true;if(e.key.toLowerCase()==="e")interact()});window.addEventListener("keyup",e=>keys[e.key]=false);
+function interact(){if(dead||escaped)return;const tx=Math.floor(x),ty=Math.floor(y);if(map[ty]?.[tx]==="K"&&!keyTaken){keyTaken=true;$("objective").textContent="Key found. Reach the exit.";send({type:"event",event:"key-picked"})}}
+$("publicCreate").onclick=()=>createRoom(false);$("privateCreate").onclick=()=>createRoom(true);$("refresh").onclick=refreshRooms;$("joinCode").onclick=()=>join($("code").value.trim().toUpperCase(),true);$("code").addEventListener("input",e=>e.target.value=e.target.value.toUpperCase().replace(/[^A-Z0-9]/g,""));$("leave").onclick=()=>{roomId=null;if(socket)socket.close();socket=null;$("gamePanel").style.display="none";$("lobby").classList.remove("hidden");refreshRooms()};$("interact").onclick=interact;
+document.querySelectorAll("[data-dir]").forEach(b=>{const d=b.dataset.dir;b.addEventListener("pointerdown",e=>{e.preventDefault();touch[d]=true});["pointerup","pointercancel","pointerleave"].forEach(ev=>b.addEventListener(ev,()=>touch[d]=false))});
+refreshRooms();setInterval(()=>{if(!$("lobby").classList.contains("hidden"))refreshRooms()},7000);
+</script>
+</body></html>
