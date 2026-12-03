@@ -121,10 +121,30 @@ export class Lobby {
         });
       }
     } else if (data.type === "state") {
-      info.x = Math.max(0, Math.min(19, Number(data.x) || 0));
-      info.y = Math.max(0, Math.min(13, Number(data.y) || 0));
+      // Keep legacy 2D coordinates working while also relaying 3D character transforms.
+      const finite = (value, fallback = 0) => Number.isFinite(Number(value)) ? Number(value) : fallback;
+      info.x = Math.max(0, Math.min(19, finite(data.x, info.x || 0)));
+      info.y = Math.max(0, Math.min(13, finite(data.y, info.y || 0)));
+      const position = data.position && typeof data.position === "object" ? {
+        x: finite(data.position.x), y: finite(data.position.y), z: finite(data.position.z)
+      } : null;
+      const rotation = data.rotation && typeof data.rotation === "object" ? {
+        x: finite(data.rotation.x), y: finite(data.rotation.y), z: finite(data.rotation.z)
+      } : null;
+      const animation = typeof data.animation === "string" ? data.animation.slice(0, 32) : null;
+      const movement = typeof data.movement === "string" ? data.movement.slice(0, 24) : null;
+      if (position) info.position = position;
+      if (rotation) info.rotation = rotation;
+      if (animation) info.animation = animation;
+      if (movement) info.movement = movement;
+      if (Number.isFinite(Number(data.facing))) info.facing = finite(data.facing);
       ws.serializeAttachment(info);
-      this.broadcast(info.roomId, { type: "peer-state", playerId: info.playerId, x: info.x, y: info.y, facing: data.facing || 0 }, ws);
+      this.broadcast(info.roomId, {
+        type: "peer-state", playerId: info.playerId,
+        x: info.x, y: info.y, facing: info.facing || 0,
+        position: info.position || null, rotation: info.rotation || null,
+        animation: info.animation || null, movement: info.movement || null
+      }, ws);
     } else if (data.type === "event" && ["key-picked", "escaped", "caught"].includes(data.event)) {
       this.broadcast(info.roomId, { type: "event", event: data.event, playerId: info.playerId }, ws);
     }
