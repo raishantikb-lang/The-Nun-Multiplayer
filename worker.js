@@ -45,7 +45,8 @@ export class Lobby {
         }
         if (!code) return Response.json({ error: "Could not create a unique room code. Try again." }, { status: 503 });
       }
-      const difficulty = ["easy", "normal", "hard"].includes(body.difficulty) ? body.difficulty : "normal";\n      const room = { name: String(body.name || "School Room").slice(0, 24), private: isPrivate, code, difficulty, started: false, created: Date.now() };
+      const difficulty = ["easy", "normal", "hard"].includes(body.difficulty) ? body.difficulty : "normal";
+      const room = { name: String(body.name || "School Room").slice(0, 24), private: isPrivate, code, difficulty, started: false, created: Date.now() };
       await this.state.storage.put("room:" + roomId, room);
       if (code) await this.state.storage.put("code:" + code, roomId);
       return Response.json({ roomId, code, name: room.name });
@@ -74,9 +75,13 @@ export class Lobby {
       server.serializeAttachment({ roomId, playerId, isHost, x: sockets.length ? 11 : 3, y: sockets.length ? 10 : 3 });
       this.state.acceptWebSocket(server, [roomId]);
       const current = this.players(roomId);
-      server.send(JSON.stringify({ type: "welcome", playerId, isHost, started: current.length >= 2, players: current.filter(p => p.playerId !== playerId) }));
+      if (current.length >= 2 && !room.started) {
+        room.started = true;
+        await this.state.storage.put("room:" + roomId, room);
+      }
+      server.send(JSON.stringify({ type: "welcome", playerId, isHost, started: !!room.started, difficulty: room.difficulty || "normal", players: current.filter(p => p.playerId !== playerId) }));
       if (current.length >= 2) this.broadcast(roomId, { type: "game-started", automatic: true });
-      this.broadcast(roomId, { type: "presence", players: this.players(roomId), hostId: this.hostId(roomId) });
+      this.broadcast(roomId, { type: "presence", players: this.players(roomId), hostId: this.hostId(roomId), difficulty: room.difficulty || "normal" });
       return new Response(null, { status: 101, webSocket: client });
     }
     return new Response("The Nun Multiplayer server is running.", { status: 200 });
@@ -107,7 +112,13 @@ export class Lobby {
     try { data = JSON.parse(message); } catch { return; }
     if (data.type === "start") {
       if (this.hostId(info.roomId) === info.playerId) {
-        this.broadcast(info.roomId, { type: "game-started", automatic: false });
+        this.state.storage.get("room:" + info.roomId).then(room => {
+          if (!room) return;
+          room.started = true;
+          return this.state.storage.put("room:" + info.roomId, room).then(() => {
+            this.broadcast(info.roomId, { type: "game-started", automatic: false });
+          });
+        });
       }
     } else if (data.type === "state") {
       info.x = Math.max(0, Math.min(19, Number(data.x) || 0));
