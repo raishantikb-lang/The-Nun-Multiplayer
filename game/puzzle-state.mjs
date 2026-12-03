@@ -1,7 +1,7 @@
 // Original-rule adaptation. Geometry, exact scene spawn slots and AI integration are separate.
 // Original level3 MonoBehaviour 6801 references two nail transforms: 2840 and 2841.
 export function initialPuzzle() {
-  return {revision:0,doors:{},positions:{},props:{},power:false,shutters:false,locker:false,nails:[],trapdoor:false,mascot:false,pieces:[],nunState:"roaming",prayerUntil:0,safeKeyTaken:false,safe:"locked",escaped:false,held:{},items:{cable:"scene",code:"scene",crowbar:"scene",goat:"scene",blanket:"scene",scissors:"locker",wings:"mascot",safeKey:"waist",masterKey:"safe"},day:1,gameOver:false};
+  return {revision:0,doors:{},positions:{},props:{},power:false,shutters:false,locker:false,nails:[],trapdoor:false,mascot:false,pieces:[],nunState:"roaming",prayerUntil:0,safeKeyTaken:false,safe:"locked",escaped:false,held:{},items:{cable:"scene",code:"scene",crowbar:"scene",goat:"scene",blanket:"scene",scissors:"locker",wings:"mascot",safeKey:"waist",masterKey:"safe",...Object.fromEntries([1873,1955,2049,2051,2480,2484,2633,2748,2781,2884,2940,3079].map(n=>["book:"+n,"scene"]))},day:1,gameOver:false};
 }
 
 export function applyPuzzle(s, player, action, host, now) {
@@ -11,7 +11,7 @@ export function applyPuzzle(s, player, action, host, now) {
   if(s.escaped||s.gameOver)return fail("Game finished");
   const held=()=>s.held[player]||null;
   const consume=(item,where)=>{delete s.held[player];s.items[item]=where;};
-  s.doors ||= {};s.positions ||= {};s.props ||= {};for(const n of [1873,1955,2049,2051,2480,2484,2633,2748,2781,2884,2940,3079,9001]){const k="book:"+n;if(!(k in s.items))s.items[k]="scene";}
+  s.doors ||= {};s.positions ||= {};s.props ||= {};for(const n of [1873,1955,2049,2051,2480,2484,2633,2748,2781,2884,2940,3079]){const k="book:"+n;if(!(k in s.items))s.items[k]="scene";}
   const pos=value=>Array.isArray(value)&&value.length===3&&value.every(v=>typeof v==="number"&&Number.isFinite(v)&&Math.abs(v)<500)?value:null;
   const remember=(item,value)=>{const p=pos(value);if(p)s.positions[item]=p;};
   switch(action.type){
