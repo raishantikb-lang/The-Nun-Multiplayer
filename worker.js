@@ -136,7 +136,7 @@ export class Lobby {
       if(this.hostId(info.roomId)!==info.playerId)return;
       const p=data.p;
       if(!Array.isArray(p)||p.length!==3||!p.every(v=>typeof v==="number"&&Number.isFinite(v)&&Math.abs(v)<500)||!Number.isFinite(data.yaw)||!["walking","idle","chasing","praying","starting-pray","attacking"].includes(data.mode))return;
-      this.broadcast(info.roomId,{type:"nun-pose",p,yaw:data.yaw,mode:data.mode,attackDuration:Math.max(0,Math.min(10,Number(data.attackDuration)||0))},ws);return;
+      this.broadcast(info.roomId,{type:"nun-pose",p,yaw:data.yaw,mode:data.mode,crawl:!!data.crawl,attackDuration:Math.max(0,Math.min(10,Number(data.attackDuration)||0))},ws);return;
     }
     if(data.type==="puzzle-sync" || data.type==="puzzle-action") {
       const room=await this.state.storage.get("room:"+info.roomId);
