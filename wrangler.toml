@@ -1,0 +1,11 @@
+name = "the-nun-multiplayer"
+main = "worker.js"
+compatibility_date = "2026-12-03"
+
+[[durable_objects.bindings]]
+name = "LOBBY"
+class_name = "Lobby"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["Lobby"]
