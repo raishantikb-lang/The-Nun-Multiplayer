@@ -59,7 +59,7 @@ function updateStartControls(){$("startGame").classList.toggle("hidden",!isHost|
 function beginGame(){$("waiting").classList.add("hidden");$("gameMessage").textContent=Object.keys(peers).length?"Both players are in. Find the key and escape.":"You started a solo run. Find the key and escape."}
 function send(o){if(socket&&socket.readyState===1)socket.send(JSON.stringify(o))}
 function wall(px,py){const tx=Math.floor(px),ty=Math.floor(py);return ty<0||ty>=map.length||tx<0||tx>=map[0].length||map[ty][tx]==="#"}
-function move(dx,dy,dt){const speed=3.2*dt;let nx=x+dx*speed,ny=y+dy*speed;if(!wall(nx+.2*Math.sign(dx),y)&&!wall(nx-.2*Math.sign(dx),y))x=nx;if(!wall(x,ny+.2*Math.sign(dy))&&!wall(x,ny-.2*Math.sign(dy)))y=ny;if(dx||dy)facing=Math.atan2(dy,dx)}
+function blocked(px,py,r=.22){return wall(px-r,py-r)||wall(px+r,py-r)||wall(px-r,py+r)||wall(px+r,py+r)}\nfunction move(dx,dy,dt){const speed=3.2*dt;let nx=x+dx*speed,ny=y+dy*speed;if(!blocked(nx,y))x=nx;if(!blocked(x,ny))y=ny;if(dx||dy)facing=Math.atan2(dy,dx)}
 function dist(a,b){return Math.hypot(a.x-b.x,a.y-b.y)}
 function step(dt){if(!gameStarted||dead||escaped)return;let dx=0,dy=0;if(keys.ArrowUp||keys.w||touch.up)dy--;if(keys.ArrowDown||keys.s||touch.down)dy++;if(keys.ArrowLeft||keys.a||touch.left)dx--;if(keys.ArrowRight||keys.d||touch.right)dx++;if(dx||dy){const n=Math.hypot(dx,dy);move(dx/n,dy/n,dt)}
 let targets=[{x,y},...Object.values(peers)];let target=targets.sort((a,b)=>dist(nun,a)-dist(nun,b))[0];let vx=target.x-nun.x,vy=target.y-nun.y,n=Math.hypot(vx,vy)||1;let nx=nun.x+vx/n*1.15*dt,ny=nun.y+vy/n*1.15*dt;if(!blocked(nx,ny,.25)){nun.x=nx;nun.y=ny}else if(!blocked(nx,nun.y,.25))nun.x=nx;else if(!blocked(nun.x,ny,.25))nun.y=ny;
