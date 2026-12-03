@@ -131,7 +131,7 @@ export class Lobby {
       const result=await this.state.storage.transaction(async tx=>{
         const key="puzzle:"+info.roomId;
         let puzzle=await tx.get(key);
-        if(!puzzle){puzzle=initialPuzzle();puzzle.spawns=chooseMarkers();}
+        if(!puzzle){puzzle=initialPuzzle();puzzle.spawns=chooseMarkers();await tx.put(key,puzzle);}
         const outcome=applyPuzzle(puzzle,info.playerId,data.action,this.hostId(info.roomId)===info.playerId,Date.now());
         if(outcome.ok)await tx.put(key,puzzle);
         return outcome;
