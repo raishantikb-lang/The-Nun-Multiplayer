@@ -14,7 +14,7 @@ function tests(){
   assert(act("remove-nail",{nail:0}).ok&&!s.trapdoor,"first nail");
   assert(act("remove-nail",{nail:1}).ok&&s.trapdoor,"second nail");
   assert(act("drop").ok,"drop crowbar");
-  assert(act("take",{item:"code"}).ok&&act("locker").ok&&act("drop").ok,"locker");
+  assert(act("take",{item:"code"}).ok&&act("locker").ok&&!s.held.a,"locker");
   assert(act("take",{item:"scissors"}).ok&&act("cut-rope").ok&&act("drop").ok,"rope");
   assert(act("take",{item:"wings"}).ok&&act("skeleton").ok,"wings");
   assert(act("take",{item:"blanket"}).ok&&act("skeleton").ok,"blanket");
