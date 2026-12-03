@@ -51,7 +51,7 @@ export class Lobby {
         }
         if (!code) return Response.json({ error: "Could not create a unique room code. Try again." }, { status: 503 });
       }
-      const difficulty = ["easy", "normal", "hard"].includes(body.difficulty) ? body.difficulty : "normal";
+      const difficulty = ["easy", "normal", "hard", "extreme", "ghost"].includes(body.difficulty) ? body.difficulty : "normal";
       const room = { name: String(body.name || "School Room").slice(0, 24), private: isPrivate, code, difficulty, started: false, created: Date.now() };
       await this.state.storage.put("room:" + roomId, room);
       if (code) await this.state.storage.put("code:" + code, roomId);
@@ -136,7 +136,7 @@ export class Lobby {
       if(this.hostId(info.roomId)!==info.playerId)return;
       const p=data.p;
       if(!Array.isArray(p)||p.length!==3||!p.every(v=>typeof v==="number"&&Number.isFinite(v)&&Math.abs(v)<500)||!Number.isFinite(data.yaw)||!["walking","idle","chasing","searching","praying","starting-pray","attacking"].includes(data.mode))return;
-      this.broadcast(info.roomId,{type:"nun-pose",p,yaw:data.yaw,mode:data.mode,crawl:!!data.crawl,investigateFast:!!data.investigateFast,attackDuration:Math.max(0,Math.min(10,Number(data.attackDuration)||0))},ws);return;
+      this.broadcast(info.roomId,{type:"nun-pose",p,yaw:data.yaw,mode:data.mode,crawl:!!data.crawl,investigateFast:!!data.investigateFast,idleClip:['idle1','idle2','idle3'].includes(data.idleClip)?data.idleClip:'idle1',headLook:Math.max(-.5,Math.min(.5,Number(data.headLook)||0)),vocal:['hum','voice'].includes(data.vocal)?data.vocal:null,vocalSeq:Math.max(0,Number(data.vocalSeq)||0),vocalRemaining:Math.max(0,Math.min(30,Number(data.vocalRemaining)||0)),attackDuration:Math.max(0,Math.min(10,Number(data.attackDuration)||0))},ws);return;
     }
     if(data.type==="puzzle-sync" || data.type==="puzzle-action") {
       const room=await this.state.storage.get("room:"+info.roomId);
