@@ -1,7 +1,7 @@
 // Original-rule adaptation. Geometry, exact scene spawn slots and AI integration are separate.
 // Original level3 MonoBehaviour 6801 references two nail transforms: 2840 and 2841.
 export function initialPuzzle() {
-  return {revision:0,power:false,shutters:false,locker:false,nails:[],trapdoor:false,mascot:false,pieces:[],nunState:"roaming",prayerUntil:0,safeKeyTaken:false,safe:"locked",escaped:false,held:{},items:{cable:"scene",code:"scene",crowbar:"scene",goat:"scene",blanket:"scene",scissors:"locker",wings:"mascot",safeKey:"waist",masterKey:"safe"},day:1,gameOver:false};
+  return {revision:0,doors:{},positions:{},power:false,shutters:false,locker:false,nails:[],trapdoor:false,mascot:false,pieces:[],nunState:"roaming",prayerUntil:0,safeKeyTaken:false,safe:"locked",escaped:false,held:{},items:{cable:"scene",code:"scene",crowbar:"scene",goat:"scene",blanket:"scene",scissors:"locker",wings:"mascot",safeKey:"waist",masterKey:"safe"},day:1,gameOver:false};
 }
 
 export function applyPuzzle(s, player, action, host, now) {
@@ -11,7 +11,15 @@ export function applyPuzzle(s, player, action, host, now) {
   if(s.escaped||s.gameOver)return fail("Game finished");
   const held=()=>s.held[player]||null;
   const consume=(item,where)=>{delete s.held[player];s.items[item]=where;};
+  s.doors ||= {};s.positions ||= {};
+  const pos=value=>Array.isArray(value)&&value.length===3&&value.every(v=>typeof v==="number"&&Number.isFinite(v)&&Math.abs(v)<500)?value:null;
+  const remember=(item,value)=>{const p=pos(value);if(p)s.positions[item]=p;};
   switch(action.type){
+    case "door": {
+      if(typeof action.group!=="string"||!(/^(door:[0-9]+|window|lockerDoor)$/.test(action.group)))return fail("Invalid door");
+      if(action.group==="lockerDoor"&&!s.locker)return fail("Locker Code required");
+      s.doors[action.group]=typeof action.open==="boolean"?action.open:!s.doors[action.group];return success();
+    }
     case "nun-state": {
       if(!host || !["roaming","walking","idle","chasing","praying","opening-door","closing-door","searching"].includes(action.state))return fail("Invalid Nun state");
       if(action.state==="praying"&&(s.pieces.length!==3))return fail("Skeleton incomplete");
@@ -31,11 +39,11 @@ export function applyPuzzle(s, player, action, host, now) {
     }
     case "drop": {
       const item=held();if(!item)return fail("No object held");
-      consume(item,"dropped");return success();
+      remember(item,action.position);consume(item,"dropped");return success();
     }
     case "disconnect": {
       if(!held())return fail("");
-      consume(held(),"dropped");return success();
+      remember(held(),action.position);consume(held(),"dropped");return success();
     }
     case "electrical-box":
       if(s.power)return fail("Electricity already restored");
@@ -48,7 +56,7 @@ export function applyPuzzle(s, player, action, host, now) {
     case "locker":
       if(s.locker)return fail("");
       if(held()!=="code")return fail("Locker Code required");
-      s.locker=true;s.items.scissors="scene";return success();
+      s.locker=true;consume("code","installed");s.items.scissors="scene";return success();
     case "remove-nail":
       if(held()!=="crowbar")return fail("Crowbar required");
       if(!Number.isInteger(action.nail)||action.nail<0||action.nail>=2||s.nails.includes(action.nail))return fail("Invalid nail");
@@ -56,7 +64,7 @@ export function applyPuzzle(s, player, action, host, now) {
     case "cut-rope":
       if(held()!=="scissors")return fail("Scissors required");
       if(!s.shutters||s.mascot)return fail("Object unavailable");
-      s.mascot=true;s.items.wings="scene";return success();
+      s.mascot=true;s.items.wings="scene";remember("wings",action.position);return success();
     case "skeleton": {
       const item=held();if(!["goat","blanket","wings"].includes(item)||s.pieces.includes(item))return fail("Incorrect skeleton object");
       consume(item,"installed");s.pieces.push(item);return success(s.pieces.length+"/3");
@@ -75,7 +83,7 @@ export function applyPuzzle(s, player, action, host, now) {
       consume("masterKey","installed");s.escaped=true;return success();
     case "next-day":
       if(!host)return fail("Host required");
-      for(const id of Object.keys(s.held)){s.items[s.held[id]]="dropped";delete s.held[id];}
+      for(const id of Object.keys(s.held)){const item=s.held[id];remember(item,action.positions?.[id]);s.items[item]="dropped";delete s.held[id];}
       s.nunState="roaming";s.prayerUntil=0;
       if(s.day===5)s.gameOver=true;else s.day++;
       return success();
