@@ -1,31 +1,44 @@
 # The Nun Multiplayer
 
-An independent browser-based two-player school-horror prototype. It uses original prototype geometry and code; it does not contain extracted assets or code from the commercial game.
+A playable first-person 3D school-horror fan project for web browsers. Explore the school alone or cooperate with a second player online to solve interconnected puzzles and escape within five days. The game adapts the original school's layout and assets for a custom browser-based engine rather than running the original Unity APK.
 
-## Included in this prototype
-- Public room browser and public room creation.
-- Private rooms with six-character uppercase A–Z / 0–9 codes.
-- Server-side WebSocket room capacity check (maximum two connected players).
-- Top-down school map, roaming Nun pursuit AI, key and exit objectives.
-- Keyboard and mobile touch movement.
-- Player position and basic objective events synchronized through WebSockets.
-- Host-only manual Start Game button, including solo starts.
-- Automatic game start when the second player joins.
-- Basic tile collision checks for the player and Nun.
+**[Play the game](https://the-nun-multiplayer.raishantikb.workers.dev/)** · [Credits](https://the-nun-multiplayer.raishantikb.workers.dev/credits.html)
 
-## Deploy on Cloudflare Workers
-This project uses a Cloudflare Worker, Durable Object, and static assets.
+## Features
 
-1. In a computer terminal, install Wrangler: `npm install -g wrangler`.
-2. In the repository folder, run `wrangler login`.
-3. Run `wrangler deploy`.
-4. Open the Worker URL on two devices or browser tabs to test joining the same room.
-
-The static client is in `public/index.html`. The Durable Object migration is declared in `wrangler.toml`.
+- First-person 3D school environment, textured models, animated characters, collision, stairs and crouching.
+- Solo offline play and online two-player cooperation, public rooms, private room codes, synchronized objectives, player movement and world interactions.
+- Five difficulty modes: Easy, Normal, Hard, Extreme and Ghost.
+- Nun patrols, randomized idle animations, front-facing vision, pursuit, sound investigation, obstacle-aware navigation and proximity heartbeat (disabled in Ghost).
+- Four randomized idle speech recordings, original humming, silent intervals and a dedicated 30-second final prayer with its own recording.
+- Interactive doors, lockers, drawers, trapdoors, hiding places, movable objects, item pickup and dropping, electrical and skeleton puzzles, Safe Key and Master Key objectives.
+- Witnessed hiding can result in the Nun investigating the hiding place. Easy mode prevents the Nun from crawling; Ghost mode disables player detection and pursuit while retaining sound investigations.
+- Five-day progression, escape and game-over screens, mobile landscape controls and keyboard movement.
+- Reconnection attempts, optimized frame-budgeted pathfinding and reduced animation allocation overhead.
 
 ## Controls
-- Desktop: WASD or arrow keys to move; E to interact.
-- Mobile: on-screen directional pad and Interact button.
+
+- Desktop: WASD or arrow keys to move; drag to look; E to interact, Q to drop, C to crouch.
+- Mobile: joystick to move, swipe to look, Hand to interact, Drop and Crouch buttons.
+- Use the Hide button near a supported hiding place and Exit to leave it.
 
 ## Status and limitations
-This is an early 2D playable prototype, not a finished 3D remake. The Nun uses simple pursuit movement, and the map is a compact test layout. Sound, animation, advanced pathfinding, robust reconnection, and production anti-cheat are not included yet. The game is not online until the Worker is deployed.
+
+The project is a playable 3D browser adaptation, no longer a 2D prototype. Solo escape and two-player online play have been reported working in gameplay tests. The original-school environment, puzzles, sound effects, character animations and difficulty modes are implemented. The project is actively being refined.
+
+- Performance depends on browser, device and network conditions. Temporary frame stalls may still occur on some phones despite recent optimizations.
+- AI navigation, furniture hiding camera angles, head tracking and audio timing may still need refinement in live gameplay.
+- Multiplayer uses a host-driven Nun AI and server-managed room and puzzle state; it is not a production-grade anti-cheat system. Reconnection is best-effort.
+- The latest audio and gameplay changes have passed code-level checks, but not all combinations of devices, modes and multiplayer scenarios have been fully tested.
+- This is an unofficial fan project, not an official release or endorsement by the original developers. Original and third-party assets remain subject to their respective rights and licenses. See the credits; redistribution permissions for all original assets have not been independently verified.
+
+## Deployment
+
+The live project uses Cloudflare Workers, a Durable Object and static assets.
+
+1. Install Wrangler: `npm install -g wrangler`.
+2. Run `wrangler login`.
+3. Run `wrangler deploy` from the repository folder.
+4. Open the Worker URL to play or test multiplayer.
+
+The launcher is `public/index.html`, the 3D client is `public/school.html`, and the multiplayer adapter is `public/multiplayer-adapter.js`. The Worker configuration is in `wrangler.toml`. Keep the school and supplemental asset packs in the public directory; the latest voice recordings are supplied by `nun-voice-update.pack`.
