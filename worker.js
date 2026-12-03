@@ -45,7 +45,7 @@ export class Lobby {
         }
         if (!code) return Response.json({ error: "Could not create a unique room code. Try again." }, { status: 503 });
       }
-      const room = { name: String(body.name || "School Room").slice(0, 24), private: isPrivate, code, created: Date.now() };
+      const difficulty = ["easy", "normal", "hard"].includes(body.difficulty) ? body.difficulty : "normal";\n      const room = { name: String(body.name || "School Room").slice(0, 24), private: isPrivate, code, difficulty, started: false, created: Date.now() };
       await this.state.storage.put("room:" + roomId, room);
       if (code) await this.state.storage.put("code:" + code, roomId);
       return Response.json({ roomId, code, name: room.name });
@@ -130,7 +130,7 @@ export class Lobby {
           sockets[0].serializeAttachment(next);
         }
       }
-      this.broadcast(info.roomId, { type: "presence", players: this.players(info.roomId), hostId: this.hostId(info.roomId) });
+      this.state.storage.get("room:" + info.roomId).then(room => this.broadcast(info.roomId, { type: "presence", players: this.players(info.roomId), hostId: this.hostId(info.roomId), difficulty: room?.difficulty || "normal" }));
     }
   }
 
