@@ -9,6 +9,9 @@ An independent browser-based two-player school-horror prototype. It uses origina
 - Top-down school map, roaming Nun pursuit AI, key and exit objectives.
 - Keyboard and mobile touch movement.
 - Player position and basic objective events synchronized through WebSockets.
+- Host-only manual Start Game button, including solo starts.
+- Automatic game start when the second player joins.
+- Basic tile collision checks for the player and Nun.
 
 ## Deploy on Cloudflare Workers
 This project uses a Cloudflare Worker, Durable Object, and static assets.
