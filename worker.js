@@ -1,0 +1,114 @@
+export default {
+  async fetch(request, env) {
+    const id = env.LOBBY.idFromName("global-lobby");
+    return env.LOBBY.get(id).fetch(request);
+  }
+};
+
+export class Lobby {
+  constructor(state) {
+    this.state = state;
+  }
+
+  async fetch(request) {
+    const url = new URL(request.url);
+    if (url.pathname === "/api/rooms" && request.method === "GET") {
+      const rows = await this.state.storage.list({ prefix: "room:" });
+      const rooms = [];
+      for (const [key, room] of rows) {
+        if (room.private) continue;
+        const id = key.slice(5);
+        const count = this.state.getWebSockets(id).length;
+        if (count < 2) rooms.push({ id, name: room.name, players: count, maxPlayers: 2 });
+      }
+      return Response.json({ rooms });
+    }
+    if (url.pathname === "/api/rooms" && request.method === "POST") {
+      const body = await request.json().catch(() => ({}));
+      const isPrivate = body.private === true;
+      const roomId = crypto.randomUUID().slice(0, 8);
+      let code = null;
+      if (isPrivate) {
+        const chars = "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789";
+        for (let attempt = 0; attempt < 20; attempt++) {
+          let candidate = "";
+          const bytes = crypto.getRandomValues(new Uint8Array(6));
+          for (const b of bytes) candidate += chars[b % chars.length];
+          if (!(await this.state.storage.get("code:" + candidate))) {
+            code = candidate;
+            break;
+          }
+        }
+        if (!code) return Response.json({ error: "Could not create a unique room code. Try again." }, { status: 503 });
+      }
+      const room = { name: String(body.name || "School Room").slice(0, 24), private: isPrivate, code, created: Date.now() };
+      await this.state.storage.put("room:" + roomId, room);
+      if (code) await this.state.storage.put("code:" + code, roomId);
+      return Response.json({ roomId, code, name: room.name });
+    }
+    if (url.pathname === "/api/join" && request.method === "POST") {
+      const body = await request.json().catch(() => ({}));
+      let roomId = String(body.roomId || "");
+      if (body.code) roomId = await this.state.storage.get("code:" + String(body.code).toUpperCase()) || "";
+      const room = roomId ? await this.state.storage.get("room:" + roomId) : null;
+      if (!room) return Response.json({ error: "Room not found." }, { status: 404 });
+      const count = this.state.getWebSockets(roomId).length;
+      if (count >= 2) return Response.json({ error: "This room is full (2 players maximum)." }, { status: 409 });
+      return Response.json({ roomId, name: room.name });
+    }
+    if (url.pathname === "/ws") {
+      if (request.headers.get("Upgrade") !== "websocket") return new Response("WebSocket required", { status: 426 });
+      const roomId = url.searchParams.get("room") || "";
+      const room = await this.state.storage.get("room:" + roomId);
+      if (!room) return new Response("Room not found", { status: 404 });
+      const sockets = this.state.getWebSockets(roomId);
+      if (sockets.length >= 2) return new Response("Room full", { status: 409 });
+      const pair = new WebSocketPair();
+      const [client, server] = Object.values(pair);
+      const playerId = crypto.randomUUID().slice(0, 8);
+      server.serializeAttachment({ roomId, playerId, x: sockets.length ? 11 : 3, y: sockets.length ? 10 : 3 });
+      this.state.acceptWebSocket(server, [roomId]);
+      server.send(JSON.stringify({ type: "welcome", playerId, players: sockets.map(s => s.deserializeAttachment()).filter(Boolean) }));
+      this.broadcast(roomId, { type: "presence", players: this.players(roomId) }, server);
+      return new Response(null, { status: 101, webSocket: client });
+    }
+    return new Response("The Nun Multiplayer server is running.", { status: 200 });
+  }
+
+  players(roomId) {
+    return this.state.getWebSockets(roomId).map(ws => ws.deserializeAttachment()).filter(Boolean);
+  }
+
+  broadcast(roomId, data, except = null) {
+    const message = JSON.stringify(data);
+    for (const ws of this.state.getWebSockets(roomId)) {
+      if (ws !== except) {
+        try { ws.send(message); } catch {}
+      }
+    }
+  }
+
+  webSocketMessage(ws, message) {
+    const info = ws.deserializeAttachment();
+    if (!info) return;
+    let data;
+    try { data = JSON.parse(message); } catch { return; }
+    if (data.type === "state") {
+      info.x = Math.max(0, Math.min(19, Number(data.x) || 0));
+      info.y = Math.max(0, Math.min(13, Number(data.y) || 0));
+      ws.serializeAttachment(info);
+      this.broadcast(info.roomId, { type: "peer-state", playerId: info.playerId, x: info.x, y: info.y, facing: data.facing || 0 }, ws);
+    } else if (data.type === "event" && ["key-picked", "escaped", "caught"].includes(data.event)) {
+      this.broadcast(info.roomId, { type: "event", event: data.event, playerId: info.playerId }, ws);
+    }
+  }
+
+  webSocketClose(ws) {
+    const info = ws.deserializeAttachment();
+    if (info) this.broadcast(info.roomId, { type: "presence", players: this.players(info.roomId) });
+  }
+
+  webSocketError(ws) {
+    this.webSocketClose(ws);
+  }
+}
