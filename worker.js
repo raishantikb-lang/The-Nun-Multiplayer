@@ -70,10 +70,13 @@ export class Lobby {
       const pair = new WebSocketPair();
       const [client, server] = Object.values(pair);
       const playerId = crypto.randomUUID().slice(0, 8);
-      server.serializeAttachment({ roomId, playerId, x: sockets.length ? 11 : 3, y: sockets.length ? 10 : 3 });
+      const isHost = sockets.length === 0;
+      server.serializeAttachment({ roomId, playerId, isHost, x: sockets.length ? 11 : 3, y: sockets.length ? 10 : 3 });
       this.state.acceptWebSocket(server, [roomId]);
-      server.send(JSON.stringify({ type: "welcome", playerId, players: sockets.map(s => s.deserializeAttachment()).filter(Boolean) }));
-      this.broadcast(roomId, { type: "presence", players: this.players(roomId) }, server);
+      const current = this.players(roomId);
+      server.send(JSON.stringify({ type: "welcome", playerId, isHost, started: current.length >= 2, players: current.filter(p => p.playerId !== playerId) }));
+      if (current.length >= 2) this.broadcast(roomId, { type: "game-started", automatic: true });
+      this.broadcast(roomId, { type: "presence", players: this.players(roomId), hostId: this.hostId(roomId) });
       return new Response(null, { status: 101, webSocket: client });
     }
     return new Response("The Nun Multiplayer server is running.", { status: 200 });
@@ -81,6 +84,11 @@ export class Lobby {
 
   players(roomId) {
     return this.state.getWebSockets(roomId).map(ws => ws.deserializeAttachment()).filter(Boolean);
+  }
+
+  hostId(roomId) {
+    const first = this.players(roomId)[0];
+    return first ? first.playerId : null;
   }
 
   broadcast(roomId, data, except = null) {
@@ -97,7 +105,11 @@ export class Lobby {
     if (!info) return;
     let data;
     try { data = JSON.parse(message); } catch { return; }
-    if (data.type === "state") {
+    if (data.type === "start") {
+      if (this.hostId(info.roomId) === info.playerId) {
+        this.broadcast(info.roomId, { type: "game-started", automatic: false });
+      }
+    } else if (data.type === "state") {
       info.x = Math.max(0, Math.min(19, Number(data.x) || 0));
       info.y = Math.max(0, Math.min(13, Number(data.y) || 0));
       ws.serializeAttachment(info);
@@ -109,7 +121,17 @@ export class Lobby {
 
   webSocketClose(ws) {
     const info = ws.deserializeAttachment();
-    if (info) this.broadcast(info.roomId, { type: "presence", players: this.players(info.roomId) });
+    if (info) {
+      const sockets = this.state.getWebSockets(info.roomId);
+      if (sockets.length) {
+        const next = sockets[0].deserializeAttachment();
+        if (next) {
+          next.isHost = true;
+          sockets[0].serializeAttachment(next);
+        }
+      }
+      this.broadcast(info.roomId, { type: "presence", players: this.players(info.roomId), hostId: this.hostId(info.roomId) });
+    }
   }
 
   webSocketError(ws) {
