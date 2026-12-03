@@ -28,8 +28,8 @@ export class Lobby {
       for (const [key, room] of rows) {
         if (room.private) continue;
         const id = key.slice(5);
-        const count = this.state.getWebSockets(id).length;
-        if (count < 2 && !room.started) rooms.push({ id, name: room.name, players: count, maxPlayers: 2 });
+        const count = this.players(id).length;
+        if (count === 1 && !room.started) rooms.push({ id, name: room.name, players: count, maxPlayers: 2, difficulty:room.difficulty });
       }
       return Response.json({ rooms });
     }
@@ -64,6 +64,7 @@ export class Lobby {
       const room = roomId ? await this.state.storage.get("room:" + roomId) : null;
       if (!room) return Response.json({ error: "Room not found." }, { status: 404 });
       const count = this.state.getWebSockets(roomId).length;
+      if (room.started) return Response.json({error:"Game already started."},{status:409});
       if (count >= 2) return Response.json({ error: "This room is full (2 players maximum)." }, { status: 409 });
       return Response.json({ roomId, name: room.name });
     }
@@ -73,20 +74,25 @@ export class Lobby {
       const room = await this.state.storage.get("room:" + roomId);
       if (!room) return new Response("Room not found", { status: 404 });
       const sockets = this.state.getWebSockets(roomId);
+      const resume=url.searchParams.get("resume")||"";
+      const saved=resume?await this.state.storage.get("resume:"+roomId+":"+resume):null;
+      if(room.started&&!saved)return new Response("Game already started",{status:409});
       if (sockets.length >= 2) return new Response("Room full", { status: 409 });
       const pair = new WebSocketPair();
       const [client, server] = Object.values(pair);
-      const playerId = crypto.randomUUID().slice(0, 8);
+      const playerId = saved?.playerId||crypto.randomUUID().slice(0, 8);
+      const token=resume&&saved?resume:crypto.randomUUID();
+      await this.state.storage.put("resume:"+roomId+":"+token,{playerId});
       const isHost = sockets.length === 0;
-      server.serializeAttachment({ roomId, playerId, isHost, x: sockets.length ? 11 : 3, y: sockets.length ? 10 : 3 });
+      server.serializeAttachment({ roomId, playerId, isHost, token, x: sockets.length ? 11 : 3, y: sockets.length ? 10 : 3 });
       this.state.acceptWebSocket(server, [roomId]);
       const current = this.players(roomId);
       if (current.length >= 2 && !room.started) {
         room.started = true;
         await this.state.storage.put("room:" + roomId, room);
       }
-      server.send(JSON.stringify({ type: "welcome", playerId, isHost, started: !!room.started, difficulty: room.difficulty || "normal", players: current.filter(p => p.playerId !== playerId) }));
-      if (current.length >= 2) this.broadcast(roomId, { type: "game-started", automatic: true });
+      server.send(JSON.stringify({ type: "welcome", playerId, token, isHost, started: !!room.started, difficulty: room.difficulty || "normal", players: current.filter(p => p.playerId !== playerId) }));
+      if (current.length >= 2 && !saved) this.broadcast(roomId, { type: "game-started", automatic: true });
       this.broadcast(roomId, { type: "presence", players: this.players(roomId), hostId: this.hostId(roomId), difficulty: room.difficulty || "normal" });
       return new Response(null, { status: 101, webSocket: client });
     }
@@ -94,11 +100,11 @@ export class Lobby {
   }
 
   players(roomId) {
-    return this.state.getWebSockets(roomId).map(ws => ws.deserializeAttachment()).filter(Boolean);
+    return this.state.getWebSockets(roomId).filter(ws=>ws.readyState===1).map(ws => ws.deserializeAttachment()).filter(Boolean);
   }
 
   hostId(roomId) {
-    const first = this.players(roomId)[0];
+    const players=this.players(roomId);const first=players.find(p=>p.isHost)||players[0];
     return first ? first.playerId : null;
   }
 
@@ -125,11 +131,12 @@ export class Lobby {
     if (!info) return;
     let data;
     try { data = JSON.parse(message); } catch { return; }
+    if(data.type==="ping"){try{ws.send(JSON.stringify({type:"pong"}));}catch{}return;}
     if(data.type==="nun-pose"){
       if(this.hostId(info.roomId)!==info.playerId)return;
       const p=data.p;
       if(!Array.isArray(p)||p.length!==3||!p.every(v=>typeof v==="number"&&Number.isFinite(v)&&Math.abs(v)<500)||!Number.isFinite(data.yaw)||!["walking","idle","chasing","praying","starting-pray","attacking"].includes(data.mode))return;
-      this.broadcast(info.roomId,{type:"nun-pose",p,yaw:data.yaw,mode:data.mode},ws);return;
+      this.broadcast(info.roomId,{type:"nun-pose",p,yaw:data.yaw,mode:data.mode,attackDuration:Math.max(0,Math.min(10,Number(data.attackDuration)||0))},ws);return;
     }
     if(data.type==="puzzle-sync" || data.type==="puzzle-action") {
       const room=await this.state.storage.get("room:"+info.roomId);
@@ -200,8 +207,8 @@ export class Lobby {
         if(result.ok){await tx.put(key,puzzle);return puzzle;}return null;
       });
       if(updated)this.broadcast(info.roomId,{type:"puzzle-state",state:updated},ws);
-      const sockets = this.state.getWebSockets(info.roomId).filter(s=>s!==ws);
-      if (sockets.length) {
+      const sockets = this.state.getWebSockets(info.roomId).filter(s=>s!==ws&&s.readyState===1);
+      if (sockets.length && info.isHost) {
         const next = sockets[0].deserializeAttachment();
         if (next) {
           next.isHost = true;
