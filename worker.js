@@ -1,7 +1,11 @@
 export default {
   async fetch(request, env) {
-    const id = env.LOBBY.idFromName("global-lobby");
-    return env.LOBBY.get(id).fetch(request);
+    const url = new URL(request.url);
+    if (url.pathname.startsWith("/api/") || url.pathname === "/ws") {
+      const id = env.LOBBY.idFromName("global-lobby");
+      return env.LOBBY.get(id).fetch(request);
+    }
+    return env.ASSETS.fetch(request);
   }
 };
 
