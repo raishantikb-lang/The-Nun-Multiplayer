@@ -1,5 +1,5 @@
 // Original-rule adaptation. Geometry, exact scene spawn slots and AI integration are separate.
-// Nail count is provisional until serialized scene data is recovered.
+// Original level3 MonoBehaviour 6801 references two nail transforms: 2840 and 2841.
 export function initialPuzzle() {
   return {revision:0,power:false,shutters:false,locker:false,nails:[],trapdoor:false,mascot:false,pieces:[],nunState:"roaming",prayerUntil:0,safeKeyTaken:false,safe:"locked",escaped:false,held:{},items:{cable:"scene",code:"scene",crowbar:"scene",goat:"scene",blanket:"scene",scissors:"locker",wings:"mascot",safeKey:"waist",masterKey:"safe"},day:1,gameOver:false};
 }
@@ -14,7 +14,7 @@ export function applyPuzzle(s, player, action, host, now) {
   switch(action.type){
     case "nun-state": {
       if(!host || !["roaming","walking","idle","chasing","praying","opening-door","closing-door","searching"].includes(action.state))return fail("Invalid Nun state");
-      if(action.state==="praying"&&(s.pieces.length!==3||!s.power))return fail("Skeleton or power incomplete");
+      if(action.state==="praying"&&(s.pieces.length!==3))return fail("Skeleton incomplete");
       s.nunState=action.state;
       // The authoritative AI must renew this short lease while genuinely praying.
       s.prayerUntil=action.state==="praying"?now+2000:0;
@@ -51,8 +51,8 @@ export function applyPuzzle(s, player, action, host, now) {
       s.locker=true;s.items.scissors="scene";return success();
     case "remove-nail":
       if(held()!=="crowbar")return fail("Crowbar required");
-      if(!Number.isInteger(action.nail)||action.nail<0||action.nail>=4||s.nails.includes(action.nail))return fail("Invalid nail");
-      s.nails.push(action.nail);if(s.nails.length===4)s.trapdoor=true;return success();
+      if(!Number.isInteger(action.nail)||action.nail<0||action.nail>=2||s.nails.includes(action.nail))return fail("Invalid nail");
+      s.nails.push(action.nail);if(s.nails.length===2)s.trapdoor=true;return success();
     case "cut-rope":
       if(held()!=="scissors")return fail("Scissors required");
       if(!s.shutters||s.mascot)return fail("Object unavailable");
