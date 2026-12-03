@@ -135,8 +135,8 @@ export class Lobby {
     if(data.type==="nun-pose"){
       if(this.hostId(info.roomId)!==info.playerId)return;
       const p=data.p;
-      if(!Array.isArray(p)||p.length!==3||!p.every(v=>typeof v==="number"&&Number.isFinite(v)&&Math.abs(v)<500)||!Number.isFinite(data.yaw)||!["walking","idle","chasing","praying","starting-pray","attacking"].includes(data.mode))return;
-      this.broadcast(info.roomId,{type:"nun-pose",p,yaw:data.yaw,mode:data.mode,crawl:!!data.crawl,attackDuration:Math.max(0,Math.min(10,Number(data.attackDuration)||0))},ws);return;
+      if(!Array.isArray(p)||p.length!==3||!p.every(v=>typeof v==="number"&&Number.isFinite(v)&&Math.abs(v)<500)||!Number.isFinite(data.yaw)||!["walking","idle","chasing","searching","praying","starting-pray","attacking"].includes(data.mode))return;
+      this.broadcast(info.roomId,{type:"nun-pose",p,yaw:data.yaw,mode:data.mode,crawl:!!data.crawl,investigateFast:!!data.investigateFast,attackDuration:Math.max(0,Math.min(10,Number(data.attackDuration)||0))},ws);return;
     }
     if(data.type==="puzzle-sync" || data.type==="puzzle-action") {
       const room=await this.state.storage.get("room:"+info.roomId);
