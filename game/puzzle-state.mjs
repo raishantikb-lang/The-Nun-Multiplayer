@@ -18,10 +18,13 @@ export function applyPuzzle(s, player, action, host, now) {
     case "door": {
       if(typeof action.group!=="string"||!(/^(door:[0-9]+|window|lockerDoor)$/.test(action.group)))return fail("Invalid door");
       if(action.group==="lockerDoor"&&!s.locker)return fail("Locker Code required");
-      s.doors[action.group]=typeof action.open==="boolean"?action.open:!s.doors[action.group];return success();
+      const isTrap=["door:2014","door:3113","door:2896","door:3200"].includes(action.group);
+      if(isTrap){if(s.doors[action.group])return fail("Already opened");s.doors[action.group]=true;return success();}
+      const open=action.group==="lockerDoor"?s.doors[action.group]!==false:!!s.doors[action.group];
+      s.doors[action.group]=typeof action.open==="boolean"?action.open:!open;return success();
     }
     case "nun-state": {
-      if(!host || !["roaming","walking","idle","chasing","praying","opening-door","closing-door","searching"].includes(action.state))return fail("Invalid Nun state");
+      if(!host || !["roaming","walking","idle","chasing","praying","opening-door","closing-door","searching","attacking"].includes(action.state))return fail("Invalid Nun state");
       if(action.state==="praying"&&(s.pieces.length!==3))return fail("Skeleton incomplete");
       s.nunState=action.state;
       // The authoritative AI must renew this short lease while genuinely praying.
