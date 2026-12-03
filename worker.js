@@ -3,9 +3,13 @@ import {chooseMarkers} from "./game/original-spawns.mjs";
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
+    if(url.pathname==="/api/version")return Response.json({protocol:3},{headers:{"Access-Control-Allow-Origin":"*"}});
+    if(url.pathname.startsWith("/api/")&&request.method==="OPTIONS")return new Response(null,{status:204,headers:{"Access-Control-Allow-Origin":"*","Access-Control-Allow-Methods":"GET, POST, OPTIONS","Access-Control-Allow-Headers":"Content-Type"}});
     if (url.pathname.startsWith("/api/") || url.pathname === "/ws") {
       const id = env.LOBBY.idFromName("global-lobby");
-      return env.LOBBY.get(id).fetch(request);
+      const response=await env.LOBBY.get(id).fetch(request);
+      if(url.pathname==="/ws")return response;
+      const headers=new Headers(response.headers);headers.set("Access-Control-Allow-Origin","*");return new Response(response.body,{status:response.status,headers});
     }
     return env.ASSETS.fetch(request);
   }
@@ -25,7 +29,7 @@ export class Lobby {
         if (room.private) continue;
         const id = key.slice(5);
         const count = this.state.getWebSockets(id).length;
-        if (count < 2) rooms.push({ id, name: room.name, players: count, maxPlayers: 2 });
+        if (count < 2 && !room.started) rooms.push({ id, name: room.name, players: count, maxPlayers: 2 });
       }
       return Response.json({ rooms });
     }
@@ -121,6 +125,12 @@ export class Lobby {
     if (!info) return;
     let data;
     try { data = JSON.parse(message); } catch { return; }
+    if(data.type==="nun-pose"){
+      if(this.hostId(info.roomId)!==info.playerId)return;
+      const p=data.p;
+      if(!Array.isArray(p)||p.length!==3||!p.every(v=>typeof v==="number"&&Number.isFinite(v)&&Math.abs(v)<500)||!Number.isFinite(data.yaw)||!["walking","idle","chasing","praying","starting-pray"].includes(data.mode))return;
+      this.broadcast(info.roomId,{type:"nun-pose",p,yaw:data.yaw,mode:data.mode},ws);return;
+    }
     if(data.type==="puzzle-sync" || data.type==="puzzle-action") {
       const room=await this.state.storage.get("room:"+info.roomId);
       if(!room?.started){ws.send(JSON.stringify({type:"puzzle-result",ok:false,message:"Game not started"}));return;}
@@ -186,7 +196,7 @@ export class Lobby {
       const updated=await this.state.storage.transaction(async tx=>{
         const key="puzzle:"+info.roomId;const puzzle=await tx.get(key);
         if(!puzzle)return null;
-        const result=applyPuzzle(puzzle,info.playerId,{type:"disconnect"},false,Date.now());
+        const p=info.position;const result=applyPuzzle(puzzle,info.playerId,{type:"disconnect",position:p?[p.x,p.y+.15,p.z]:null},false,Date.now());
         if(result.ok){await tx.put(key,puzzle);return puzzle;}return null;
       });
       if(updated)this.broadcast(info.roomId,{type:"puzzle-state",state:updated},ws);
