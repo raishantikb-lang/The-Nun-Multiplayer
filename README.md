@@ -10,7 +10,7 @@ A playable first-person 3D school-horror fan project for web browsers. Explore t
 - Solo offline play and online two-player cooperation, public rooms, private room codes, synchronized objectives, player movement and world interactions.
 - Five difficulty modes: Easy, Normal, Hard, Extreme and Ghost.
 - Nun patrols, randomized idle animations, front-facing vision, pursuit, sound investigation, obstacle-aware navigation and proximity heartbeat (disabled in Ghost).
-- Four randomized idle speech recordings, original humming, silent intervals and a dedicated 30-second final prayer with its own recording.
+- Four randomized idle speech recordings at their original audio quality, original humming, silent intervals and a dedicated 30-second final prayer. A separate LookAround animation plays when investigating a sound or reaching a lost player's last seen position.
 - Interactive doors, lockers, drawers, trapdoors, hiding places, movable objects, item pickup and dropping, electrical and skeleton puzzles, Safe Key and Master Key objectives.
 - Witnessed hiding can result in the Nun investigating the hiding place. Easy mode prevents the Nun from crawling; Ghost mode disables player detection and pursuit while retaining sound investigations.
 - Five-day progression, escape and game-over screens, mobile landscape controls and keyboard movement.
@@ -41,4 +41,4 @@ The live project uses Cloudflare Workers, a Durable Object and static assets.
 3. Run `wrangler deploy` from the repository folder.
 4. Open the Worker URL to play or test multiplayer.
 
-The launcher is `public/index.html`, the 3D client is `public/school.html`, and the multiplayer adapter is `public/multiplayer-adapter.js`. The Worker configuration is in `wrangler.toml`. Keep the school and supplemental asset packs in the public directory; the latest voice recordings are supplied by `nun-voice-update.pack`.
+The launcher is `public/index.html`, the 3D client is `public/school.html`, and the multiplayer adapter is `public/multiplayer-adapter.js`. The Worker configuration is in `wrangler.toml`. Keep the school and supplemental asset packs in the public directory; the latest original-quality recordings and inspection animation are supplied by `nun-inspection-hq.pack` (the previous voice pack remains a fallback).
