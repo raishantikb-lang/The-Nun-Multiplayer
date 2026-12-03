@@ -142,7 +142,7 @@ export class Lobby {
       const room=await this.state.storage.get("room:"+info.roomId);
       if(!room?.started){ws.send(JSON.stringify({type:"puzzle-result",ok:false,message:"Game not started"}));return;}
       if(data.type==="puzzle-sync"){
-        ws.send(JSON.stringify({type:"puzzle-state",state:await this.puzzleState(info.roomId)}));return;
+        ws.send(JSON.stringify({type:"puzzle-state",state:await this.puzzleState(info.roomId),serverTime:Date.now()}));return;
       }
       if(data.action?.type==="disconnect"){return;}
       const result=await this.state.storage.transaction(async tx=>{
@@ -153,8 +153,8 @@ export class Lobby {
         if(outcome.ok)await tx.put(key,puzzle);
         return outcome;
       });
-      ws.send(JSON.stringify({type:"puzzle-result",ok:result.ok,message:result.message,state:result.state}));
-      if(result.ok)this.broadcast(info.roomId,{type:"puzzle-state",state:result.state},ws);
+      ws.send(JSON.stringify({type:"puzzle-result",ok:result.ok,message:result.message,state:result.state,serverTime:Date.now()}));
+      if(result.ok)this.broadcast(info.roomId,{type:"puzzle-state",state:result.state,serverTime:Date.now()},ws);
       return;
     }
     if (data.type === "start") {
