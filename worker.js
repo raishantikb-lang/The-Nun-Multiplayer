@@ -87,12 +87,7 @@ export class Lobby {
       server.serializeAttachment({ roomId, playerId, isHost, token, x: sockets.length ? 11 : 3, y: sockets.length ? 10 : 3 });
       this.state.acceptWebSocket(server, [roomId]);
       const current = this.players(roomId);
-      if (current.length >= 2 && !room.started) {
-        room.started = true;
-        await this.state.storage.put("room:" + roomId, room);
-      }
       server.send(JSON.stringify({ type: "welcome", playerId, token, isHost, started: !!room.started, difficulty: room.difficulty || "normal", players: current.filter(p => p.playerId !== playerId) }));
-      if (current.length >= 2 && !saved) this.broadcast(roomId, { type: "game-started", automatic: true });
       this.broadcast(roomId, { type: "presence", players: this.players(roomId), hostId: this.hostId(roomId), difficulty: room.difficulty || "normal" });
       return new Response(null, { status: 101, webSocket: client });
     }
@@ -131,12 +126,12 @@ export class Lobby {
     if (!info) return;
     let data;
     try { data = JSON.parse(message); } catch { return; }
-    if(data.type==="ping"){try{ws.send(JSON.stringify({type:"pong"}));}catch{}return;}
+    if(data.type==="ping"){try{ws.send(JSON.stringify({type:"pong"}));}catch{}const room=await this.state.storage.get("room:"+info.roomId);if(room?.started){const expired=await this.state.storage.transaction(async tx=>{const key="puzzle:"+info.roomId,p=await tx.get(key);if(!p||p.escaped||p.gameOver||!Object.values(p.downed||{}).some(t=>t<=Date.now()))return null;const positions=Object.fromEntries(this.players(info.roomId).filter(a=>a.position).map(a=>[a.playerId,[a.position.x,a.position.y,a.position.z]]));const result=applyPuzzle(p,info.playerId,{type:"revive-tick",positions},false,Date.now());if(result.ok){await tx.put(key,p);return p;}return null;});if(expired)this.broadcast(info.roomId,{type:"puzzle-state",state:expired,serverTime:Date.now()});}return;}
     if(data.type==="nun-pose"){
       if(this.hostId(info.roomId)!==info.playerId)return;
       const p=data.p;
       if(!Array.isArray(p)||p.length!==3||!p.every(v=>typeof v==="number"&&Number.isFinite(v)&&Math.abs(v)<500)||!Number.isFinite(data.yaw)||!["walking","idle","chasing","searching","inspecting","praying","starting-pray","attacking"].includes(data.mode))return;
-      this.broadcast(info.roomId,{type:"nun-pose",p,yaw:data.yaw,mode:data.mode,crawl:!!data.crawl,investigateFast:!!data.investigateFast,idleClip:['idle1','idle2','idle3'].includes(data.idleClip)?data.idleClip:'idle1',headLook:Math.max(-.5,Math.min(.5,Number(data.headLook)||0)),vocal:['hum','speech1','speech2','speech3','speech4'].includes(data.vocal)?data.vocal:null,vocalSeq:Math.max(0,Number(data.vocalSeq)||0),vocalRemaining:Math.max(0,Math.min(30,Number(data.vocalRemaining)||0)),prayerRemaining:Math.max(0,Math.min(30,Number(data.prayerRemaining)||0)),inspectRemaining:Math.max(0,Math.min(10,Number(data.inspectRemaining)||0)),attackDuration:Math.max(0,Math.min(10,Number(data.attackDuration)||0))},ws);return;
+      this.broadcast(info.roomId,{type:"nun-pose",p,yaw:data.yaw,mode:data.mode,crawl:!!data.crawl,investigateFast:!!data.investigateFast,idleClip:['idle1','idle2','idle3'].includes(data.idleClip)?data.idleClip:'idle1',headLook:Math.max(-1.05,Math.min(1.05,Number(data.headLook)||0)),attackTarget:typeof data.attackTarget==="string"?data.attackTarget.slice(0,32):null,vocal:['hum','speech1','speech2','speech3','speech4'].includes(data.vocal)?data.vocal:null,vocalSeq:Math.max(0,Number(data.vocalSeq)||0),vocalRemaining:Math.max(0,Math.min(30,Number(data.vocalRemaining)||0)),prayerRemaining:Math.max(0,Math.min(30,Number(data.prayerRemaining)||0)),inspectRemaining:Math.max(0,Math.min(10,Number(data.inspectRemaining)||0)),attackDuration:Math.max(0,Math.min(10,Number(data.attackDuration)||0))},ws);return;
     }
     if(data.type==="puzzle-sync" || data.type==="puzzle-action") {
       const room=await this.state.storage.get("room:"+info.roomId);
@@ -149,7 +144,7 @@ export class Lobby {
         const key="puzzle:"+info.roomId;
         let puzzle=await tx.get(key);
         if(!puzzle){puzzle=initialPuzzle();puzzle.spawns=chooseMarkers();await tx.put(key,puzzle);}
-        const outcome=applyPuzzle(puzzle,info.playerId,data.action,this.hostId(info.roomId)===info.playerId,Date.now());
+        const players=this.players(info.roomId),positions=Object.fromEntries(players.filter(a=>a.position).map(a=>[a.playerId,[a.position.x,a.position.y,a.position.z]]));const action={...data.action};if(["down-player","revive","revive-tick","next-day"].includes(action.type)){action.players=players.map(a=>a.playerId);action.positions=positions;}const outcome=applyPuzzle(puzzle,info.playerId,action,this.hostId(info.roomId)===info.playerId,Date.now());
         if(outcome.ok)await tx.put(key,puzzle);
         return outcome;
       });
@@ -160,7 +155,7 @@ export class Lobby {
     if (data.type === "start") {
       if (this.hostId(info.roomId) === info.playerId) {
         this.state.storage.get("room:" + info.roomId).then(room => {
-          if (!room) return;
+          if (!room || room.started) return;
           room.started = true;
           return this.state.storage.put("room:" + info.roomId, room).then(() => {
             this.broadcast(info.roomId, { type: "game-started", automatic: false });
