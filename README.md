@@ -33,6 +33,8 @@ A playable first-person 3D school-horror fan project for web browsers. Explore t
 
 - Build 15 moves the Nun's initial spawn upstairs into the kitchen, restricts crawling to low-clearance vent areas, and reduces pathfinding hesitation. Entering the detected kitchen floor opening triggers a brief first-person fade and advances the shared day (or ends the last day). The menu checks the deployed server build number.
 
+- Build 16 uses the original level3 Ritual Room markers for the ending and fire audio, separate from the Skeleton Room puzzle. The upstairs hole uses the original collider footprint and the Nun cannot traverse it. The Nun begins with a collision-checked kitchen patrol.
+
 ## Controls
 
 - Desktop: WASD or arrow keys to move; drag to look; E to interact, Q to drop, C to crouch.
