@@ -3,7 +3,7 @@ import {chooseMarkers} from "./game/original-spawns.mjs";
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
-    if(url.pathname==="/api/version")return Response.json({protocol:3},{headers:{"Access-Control-Allow-Origin":"*"}});
+    if(url.pathname==="/api/version")return Response.json({protocol:3,build:"final-15"},{headers:{"Access-Control-Allow-Origin":"*","Cache-Control":"no-store"}});
     if(url.pathname.startsWith("/api/")&&request.method==="OPTIONS")return new Response(null,{status:204,headers:{"Access-Control-Allow-Origin":"*","Access-Control-Allow-Methods":"GET, POST, OPTIONS","Access-Control-Allow-Headers":"Content-Type"}});
     if (url.pathname.startsWith("/api/") || url.pathname === "/ws") {
       const id = env.LOBBY.idFromName("global-lobby");
@@ -144,7 +144,7 @@ export class Lobby {
         const key="puzzle:"+info.roomId;
         let puzzle=await tx.get(key);
         if(!puzzle){puzzle=initialPuzzle();puzzle.spawns=chooseMarkers();await tx.put(key,puzzle);}
-        const players=this.players(info.roomId),positions=Object.fromEntries(players.filter(a=>a.position).map(a=>[a.playerId,[a.position.x,a.position.y,a.position.z]]));const action={...data.action};if(["down-player","revive","revive-tick","next-day"].includes(action.type)){action.players=players.map(a=>a.playerId);action.positions=positions;}const outcome=applyPuzzle(puzzle,info.playerId,action,this.hostId(info.roomId)===info.playerId,Date.now());
+        const players=this.players(info.roomId),positions=Object.fromEntries(players.filter(a=>a.position).map(a=>[a.playerId,[a.position.x,a.position.y,a.position.z]]));const action={...data.action};if(["down-player","revive","revive-tick","next-day","floor-fail"].includes(action.type)){action.players=players.map(a=>a.playerId);action.positions=positions;}const outcome=applyPuzzle(puzzle,info.playerId,action,this.hostId(info.roomId)===info.playerId,Date.now());
         if(outcome.ok)await tx.put(key,puzzle);
         return outcome;
       });
