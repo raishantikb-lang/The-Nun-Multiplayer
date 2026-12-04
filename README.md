@@ -24,6 +24,9 @@ A playable first-person 3D school-horror fan project for web browsers. Explore t
 - Chase music and detection cues play only for the pursued player. Three humming recordings and four idle speech clips rotate with silent intervals. Detection and noise investigations have occasional alternate speech cues; the electric lever plays before the temporary power-restored sound, and the impact cue is delayed by one second after capture.
 - The original-quality event audio update is loaded from `public/nun-audio-events.zip` without extraction.
 
+- Pause screen includes Resume and Menu; returning to the main menu leaves the current session after confirmation.
+- Nun navigation uses collision-checked movement segments, failed-route memory, backtracking, progress monitoring and alternative patrol targets. Multiplayer clients synchronize whether she is stationary while replanning.
+
 ## Controls
 
 - Desktop: WASD or arrow keys to move; drag to look; E to interact, Q to drop, C to crouch.
