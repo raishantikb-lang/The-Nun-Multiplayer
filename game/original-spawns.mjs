@@ -76,22 +76,6 @@ export const spawnMarkers = {
       "Dental_drawer"
     ],
     [
-      "2035",
-      "old table",
-      -19.598,
-      14.022,
-      43.812,
-      "Table02Old"
-    ],
-    [
-      "2449",
-      "garage cabinet",
-      -49.079,
-      14.047,
-      36.81,
-      "Garage_Cabinet (1)"
-    ],
-    [
       "2913",
       "kitchen drawer 1",
       -47.089,
@@ -108,20 +92,36 @@ export const spawnMarkers = {
       "Dental_drawer1"
     ],
     [
-      "2972",
-      "window frame",
-      -21.086,
-      10.705,
-      46.03,
-      "ventama_marco15"
-    ],
-    [
       "3082",
       "dental drawer (1)",
       -37.966,
       14.029,
       39.751,
       "Dental_drawer (1)"
+    ],
+    [
+      "1743",
+      "kitchen drawer 3",
+      -47.377,
+      14.047,
+      41.461,
+      "cocina_cajon3"
+    ],
+    [
+      "1960",
+      "kitchen drawer 0",
+      -47.249,
+      14.047,
+      38.967,
+      "cocina_cajon_0"
+    ],
+    [
+      "2867",
+      "kitchen drawer 2",
+      -47.277,
+      14.047,
+      40.648,
+      "cocina_cajon2"
     ]
   ],
   "crowbar": [
