@@ -14,7 +14,7 @@ export function applyPuzzle(s, player, action, host, now) {
   s.downed ||= {};s.doors ||= {};s.positions ||= {};s.props ||= {};for(const n of [1873,1955,2049,2051,2480,2484,2633,2748,2781,2884,2940,3079]){const k="book:"+n;if(!(k in s.items))s.items[k]="scene";}
   const pos=value=>Array.isArray(value)&&value.length===3&&value.every(v=>typeof v==="number"&&Number.isFinite(v)&&Math.abs(v)<500)?value:null;
   const remember=(item,value)=>{const p=pos(value);if(p)s.positions[item]=p;};
-  const positions=action.positions||{};const dropFor=id=>{const item=s.held[id];if(item){remember(item,positions[id]);s.items[item]="dropped";delete s.held[id];}};
+  const positions=action.positions||{};const dropFor=id=>{const item=s.held[id];if(item){const at=pos(positions[id]);remember(item,at?[at[0],at[1]+.13,at[2]]:null);s.items[item]="dropped";delete s.held[id];}};
   const nextDay=()=>{for(const id of Object.keys(s.held))dropFor(id);s.downed={};s.nunState="roaming";s.prayerUntil=0;if(s.day===5)s.gameOver=true;else s.day++;return success();};
   if(Object.values(s.downed).some(deadline=>deadline<=now))return nextDay();
   if(s.downed[player]&&!["revive-tick","down-player","next-day","nun-state","disconnect"].includes(action.type))return fail("You need to be revived");
