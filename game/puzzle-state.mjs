@@ -1,7 +1,7 @@
 // Original-rule adaptation. Geometry, exact scene spawn slots and AI integration are separate.
 // Original level3 MonoBehaviour 6801 references two nail transforms: 2840 and 2841.
 export function initialPuzzle() {
-  return {revision:0,downed:{},bathroomVent:false,doors:{},positions:{},props:{},power:false,shutters:false,shutterStartedAt:null,locker:false,nails:[],trapdoor:false,mascot:false,pieces:[],nunState:"roaming",prayerUntil:0,safeKeyTaken:false,safe:"locked",escaped:false,held:{},items:{cable:"scene",code:"scene",crowbar:"scene",goat:"scene",blanket:"scene",scissors:"locker",wings:"mascot",safeKey:"waist",masterKey:"safe",...Object.fromEntries([1873,1955,2049,2051,2480,2484,2633,2748,2781,2884,2940,3079].map(n=>["book:"+n,"scene"]))},day:1,gameOver:false};
+  return {revision:0,downed:{},bathroomVent:false,doors:{},positions:{},props:{},power:false,shutters:false,shutterStartedAt:null,locker:false,nails:[],trapdoor:false,mascot:false,pieces:[],nunState:"roaming",prayerUntil:0,safeKeyTaken:false,safe:"locked",escaped:false,held:{},items:{cable:"scene",code:"scene",crowbar:"scene",goat:"scene",blanket:"scene",scissors:"locker",wings:"mascot",safeKey:"waist",masterKey:"safe",...Object.fromEntries([1873,1955,2049,2051,2480,2484,2633,2748,2781,2884,2940,3079].map(n=>["book:"+n,"scene"]))},day:1,dayStartedAt:0,gameOver:false,gameOverAt:null};
 }
 
 export function applyPuzzle(s, player, action, host, now) {
@@ -15,7 +15,8 @@ export function applyPuzzle(s, player, action, host, now) {
   const pos=value=>Array.isArray(value)&&value.length===3&&value.every(v=>typeof v==="number"&&Number.isFinite(v)&&Math.abs(v)<500)?value:null;
   const remember=(item,value)=>{const p=pos(value);if(p)s.positions[item]=p;};
   const positions=action.positions||{};const dropFor=id=>{const item=s.held[id];if(item){const at=pos(positions[id]);remember(item,at?[at[0],at[1]+.13,at[2]]:null);s.items[item]="dropped";delete s.held[id];}};
-  const nextDay=()=>{for(const id of Object.keys(s.held))dropFor(id);s.downed={};s.nunState="roaming";s.prayerUntil=0;if(s.day===5)s.gameOver=true;else s.day++;return success();};
+  const nextDay=()=>{for(const id of Object.keys(s.held))dropFor(id);s.downed={};s.nunState="roaming";s.prayerUntil=0;if(s.day>=5){s.day=5;s.gameOver=true;s.gameOverAt=now;}else{s.day++;s.dayStartedAt=now;}return success();};
+  if(Number.isInteger(action.expectedDay)&&action.expectedDay!==s.day)return fail("Day already changed");
   if(Object.values(s.downed).some(deadline=>deadline<=now))return nextDay();
   if(s.downed[player]&&!["revive-tick","down-player","next-day","nun-state","disconnect"].includes(action.type))return fail("You need to be revived");
   switch(action.type){
