@@ -1,7 +1,7 @@
 // Original-rule adaptation. Geometry, exact scene spawn slots and AI integration are separate.
 // Original level3 MonoBehaviour 6801 references two nail transforms: 2840 and 2841.
 export function initialPuzzle() {
-  return {revision:0,doors:{},positions:{},props:{},power:false,shutters:false,shutterStartedAt:null,locker:false,nails:[],trapdoor:false,mascot:false,pieces:[],nunState:"roaming",prayerUntil:0,safeKeyTaken:false,safe:"locked",escaped:false,held:{},items:{cable:"scene",code:"scene",crowbar:"scene",goat:"scene",blanket:"scene",scissors:"locker",wings:"mascot",safeKey:"waist",masterKey:"safe",...Object.fromEntries([1873,1955,2049,2051,2480,2484,2633,2748,2781,2884,2940,3079].map(n=>["book:"+n,"scene"]))},day:1,gameOver:false};
+  return {revision:0,downed:{},bathroomVent:false,doors:{},positions:{},props:{},power:false,shutters:false,shutterStartedAt:null,locker:false,nails:[],trapdoor:false,mascot:false,pieces:[],nunState:"roaming",prayerUntil:0,safeKeyTaken:false,safe:"locked",escaped:false,held:{},items:{cable:"scene",code:"scene",crowbar:"scene",goat:"scene",blanket:"scene",scissors:"locker",wings:"mascot",safeKey:"waist",masterKey:"safe",...Object.fromEntries([1873,1955,2049,2051,2480,2484,2633,2748,2781,2884,2940,3079].map(n=>["book:"+n,"scene"]))},day:1,gameOver:false};
 }
 
 export function applyPuzzle(s, player, action, host, now) {
@@ -11,14 +11,22 @@ export function applyPuzzle(s, player, action, host, now) {
   if(s.escaped||s.gameOver)return fail("Game finished");
   const held=()=>s.held[player]||null;
   const consume=(item,where)=>{delete s.held[player];s.items[item]=where;};
-  s.doors ||= {};s.positions ||= {};s.props ||= {};for(const n of [1873,1955,2049,2051,2480,2484,2633,2748,2781,2884,2940,3079]){const k="book:"+n;if(!(k in s.items))s.items[k]="scene";}
+  s.downed ||= {};s.doors ||= {};s.positions ||= {};s.props ||= {};for(const n of [1873,1955,2049,2051,2480,2484,2633,2748,2781,2884,2940,3079]){const k="book:"+n;if(!(k in s.items))s.items[k]="scene";}
   const pos=value=>Array.isArray(value)&&value.length===3&&value.every(v=>typeof v==="number"&&Number.isFinite(v)&&Math.abs(v)<500)?value:null;
   const remember=(item,value)=>{const p=pos(value);if(p)s.positions[item]=p;};
+  const positions=action.positions||{};const dropFor=id=>{const item=s.held[id];if(item){remember(item,positions[id]);s.items[item]="dropped";delete s.held[id];}};
+  const nextDay=()=>{for(const id of Object.keys(s.held))dropFor(id);s.downed={};s.nunState="roaming";s.prayerUntil=0;if(s.day===5)s.gameOver=true;else s.day++;return success();};
+  if(Object.values(s.downed).some(deadline=>deadline<=now))return nextDay();
+  if(s.downed[player]&&!["revive-tick","down-player","next-day","nun-state","disconnect"].includes(action.type))return fail("You need to be revived");
   switch(action.type){
+    case "bathroom-vent":if(s.bathroomVent)return fail("Vent already open");if(held()!=="crowbar")return fail("Crowbar required");s.bathroomVent=true;return success("Vent opened");
+    case "down-player": {if(!host||!Array.isArray(action.players)||!action.players.includes(action.target)||s.downed[action.target])return fail("Invalid capture");if(action.players.length<2)return nextDay();dropFor(action.target);s.downed[action.target]=now+240000;if(action.players.every(id=>s.downed[id]))return nextDay();return success();}
+    case "revive": {const target=action.target;if(target===player||!s.downed[target]||s.downed[player])return fail("Cannot revive");const a=pos(positions[player]),b=pos(positions[target]);if(!a||!b||Math.abs(a[1]-b[1])>.65||Math.hypot(a[0]-b[0],a[2]-b[2])>1.7)return fail("Move closer to your teammate");delete s.downed[target];return success();}
+    case "revive-tick":return fail("");
     case "prop": {const id=action.id,p=pos(action.position);if(!p||typeof id!=="string"||!(/^(box:(1756|2481|3102|3105)|picture:(1732|1779|2020|2162|2164|2179|2248|2319|2547|2566|2650|2822|2926|2958|3034|3066|3129))$/.test(id)))return fail("Invalid object");if(id.startsWith("picture:")&&s.props[id])return fail("");s.props[id]={p,fallen:id.startsWith("picture:")};return success();}
     case "door": {
       if(typeof action.group!=="string"||!(/^(door:[0-9]+|window|lockerDoor)$/.test(action.group)))return fail("Invalid door");
-      if(action.group==="door:2266")return fail("This door is locked");
+      if(["door:2266","door:1900"].includes(action.group))return fail("This door is locked");
       if(action.group==="lockerDoor"&&!s.locker)return fail("Locker Code required");
       const isTrap=["door:2014","door:3113","door:2896","door:3200"].includes(action.group);
       if(isTrap){if(s.doors[action.group])return fail("Already opened");s.doors[action.group]=true;return success();}
@@ -88,10 +96,7 @@ export function applyPuzzle(s, player, action, host, now) {
       consume("masterKey","installed");s.escaped=true;return success();
     case "next-day":
       if(!host)return fail("Host required");
-      for(const id of Object.keys(s.held)){const item=s.held[id];remember(item,action.positions?.[id]);s.items[item]="dropped";delete s.held[id];}
-      s.nunState="roaming";s.prayerUntil=0;
-      if(s.day===5)s.gameOver=true;else s.day++;
-      return success();
+      return nextDay();
     default:return fail("Unknown interaction");
   }
 }
