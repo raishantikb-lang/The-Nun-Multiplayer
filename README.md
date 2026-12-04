@@ -16,11 +16,16 @@ A playable first-person 3D school-horror fan project for web browsers. Explore t
 - Five-day progression, escape and game-over screens, mobile landscape controls and keyboard movement.
 - Reconnection attempts, optimized frame-budgeted pathfinding and reduced animation allocation overhead.
 
+- Host-controlled game start automatically enters both connected players when their school assets finish loading. Browsers may require a tap to grant fullscreen.
+- In two-player rooms a captured player crawls without being detected. Their teammate has four minutes to revive them at close range; expiration or both players being captured advances the shared day. Solo capture still advances the day immediately.
+- The third bathroom-area room is locked; its low vent opens using the crowbar. Refined doorway opening and nearby side vision; head tracking and hammer-grip adjustment.
+- The optional `nun-revive-poses.zip` adds skin-weighted, bent-limb crouch and crawl animations to the existing player model.
+
 ## Controls
 
 - Desktop: WASD or arrow keys to move; drag to look; E to interact, Q to drop, C to crouch.
 - Mobile: joystick to move, swipe to look, Hand to interact, Drop and Crouch buttons.
-- Use the Hide button near a supported hiding place and Exit to leave it.
+- Use Hide near a supported hiding place, Exit to leave it, and Revive when close to a downed teammate. Downed players may crawl but cannot stand or interact until revived.
 
 ## Status and limitations
 
@@ -41,4 +46,4 @@ The live project uses Cloudflare Workers, a Durable Object and static assets.
 3. Run `wrangler deploy` from the repository folder.
 4. Open the Worker URL to play or test multiplayer.
 
-The launcher is `public/index.html`, the 3D client is `public/school.html`, and the multiplayer adapter is `public/multiplayer-adapter.js`. The Worker configuration is in `wrangler.toml`. Keep the school and supplemental asset packs in the public directory; the latest original-quality recordings and inspection animation are supplied by `nun-inspection-hq.pack` (the previous voice pack remains a fallback).
+The launcher is `public/index.html`, the 3D client is `public/school.html`, and the multiplayer adapter is `public/multiplayer-adapter.js`. The Worker configuration is in `wrangler.toml`. Keep the school and supplemental asset packs in the public directory; the original-quality recordings and inspection animation can be loaded directly from `nun-inspection-update.zip` (previous packs remain fallbacks). The new crawling animations load from `nun-revive-poses.zip` without extraction.
