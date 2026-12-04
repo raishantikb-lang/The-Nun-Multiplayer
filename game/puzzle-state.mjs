@@ -1,7 +1,7 @@
 // Original-rule adaptation. Geometry, exact scene spawn slots and AI integration are separate.
 // Original level3 MonoBehaviour 6801 references two nail transforms: 2840 and 2841.
 export function initialPuzzle() {
-  return {revision:0,downed:{},bathroomVent:false,doors:{},positions:{},props:{},power:false,shutters:false,shutterStartedAt:null,locker:false,nails:[],trapdoor:false,mascot:false,pieces:[],nunState:"roaming",prayerUntil:0,safeKeyTaken:false,safe:"locked",escaped:false,held:{},items:{cable:"scene",code:"scene",crowbar:"scene",goat:"scene",blanket:"scene",scissors:"locker",wings:"mascot",safeKey:"waist",masterKey:"safe",...Object.fromEntries([1873,1955,2049,2051,2480,2484,2633,2748,2781,2884,2940,3079].map(n=>["book:"+n,"scene"]))},day:1,dayStartedAt:0,gameOver:false,gameOverAt:null};
+  return {revision:0,downed:{},floorDowned:{},reviveExit:{},bathroomVent:false,doors:{},positions:{},props:{},power:false,shutters:false,shutterStartedAt:null,locker:false,nails:[],trapdoor:false,mascot:false,pieces:[],nunState:"roaming",prayerUntil:0,safeKeyTaken:false,safe:"locked",escaped:false,held:{},items:{cable:"scene",code:"scene",crowbar:"scene",goat:"scene",blanket:"scene",scissors:"locker",wings:"mascot",safeKey:"waist",masterKey:"safe",...Object.fromEntries([1873,1955,2049,2051,2480,2484,2633,2748,2781,2884,2940,3079].map(n=>["book:"+n,"scene"]))},day:1,dayStartedAt:0,gameOver:false,gameOverAt:null};
 }
 
 export function applyPuzzle(s, player, action, host, now) {
@@ -11,19 +11,19 @@ export function applyPuzzle(s, player, action, host, now) {
   if(s.escaped||s.gameOver)return fail("Game finished");
   const held=()=>s.held[player]||null;
   const consume=(item,where)=>{delete s.held[player];s.items[item]=where;};
-  s.downed ||= {};s.doors ||= {};s.positions ||= {};s.props ||= {};for(const n of [1873,1955,2049,2051,2480,2484,2633,2748,2781,2884,2940,3079]){const k="book:"+n;if(!(k in s.items))s.items[k]="scene";}
+  s.downed ||= {};s.floorDowned ||= {};s.reviveExit ||= {};s.doors ||= {};s.positions ||= {};s.props ||= {};for(const n of [1873,1955,2049,2051,2480,2484,2633,2748,2781,2884,2940,3079]){const k="book:"+n;if(!(k in s.items))s.items[k]="scene";}
   const pos=value=>Array.isArray(value)&&value.length===3&&value.every(v=>typeof v==="number"&&Number.isFinite(v)&&Math.abs(v)<500)?value:null;
   const remember=(item,value)=>{const p=pos(value);if(p)s.positions[item]=p;};
   const positions=action.positions||{};const dropFor=id=>{const item=s.held[id];if(item){const at=pos(positions[id]);remember(item,at?[at[0],at[1]+.13,at[2]]:null);s.items[item]="dropped";delete s.held[id];}};
-  const nextDay=()=>{for(const id of Object.keys(s.held))dropFor(id);s.downed={};s.nunState="roaming";s.prayerUntil=0;if(Number(s.day)>=5){s.day=5;s.gameOver=true;s.gameOverAt=now;}else{s.day=Number(s.day)+1;s.dayStartedAt=now;}return success();};
+  const nextDay=()=>{for(const id of Object.keys(s.held))dropFor(id);s.downed={};s.floorDowned={};s.reviveExit={};s.nunState="roaming";s.prayerUntil=0;if(Number(s.day)>=5){s.day=5;s.gameOver=true;s.gameOverAt=now;}else{s.day=Number(s.day)+1;s.dayStartedAt=now;}return success();};
   if(Number.isInteger(action.expectedDay)&&action.expectedDay!==s.day)return fail("Day already changed");
   if(Object.values(s.downed).some(deadline=>deadline<=now))return nextDay();
   if(s.downed[player]&&!["revive-tick","down-player","next-day","nun-state","disconnect","floor-fail"].includes(action.type))return fail("You need to be revived");
   switch(action.type){
-    case "floor-fail": {const p=pos(positions[player]);if(!p||p[0]<-41.40||p[0]>-39.89||p[2]<38.21||p[2]>41.21||p[1]<12.90||p[1]>13.90)return fail("Not at the kitchen opening");return nextDay();}
+    case "floor-fail": {const p=pos(positions[player]);if(s.downed[player])return fail("Already awaiting revival");if(!p||p[0]<-41.40||p[0]>-39.89||p[2]<38.21||p[2]>41.21||p[1]<12.90||p[1]>13.90)return fail("Not at the kitchen opening");if(!Array.isArray(action.players)||action.players.length<2)return nextDay();dropFor(player);s.downed[player]=now+240000;s.floorDowned[player]=[-40.65,9.731,41.35];delete s.reviveExit[player];if(action.players.every(id=>s.downed[id]))return nextDay();return success();}
     case "bathroom-vent":if(s.bathroomVent)return fail("Vent already open");if(held()!=="crowbar")return fail("Crowbar required");s.bathroomVent=true;return success("Vent opened");
     case "down-player": {if(!host||!Array.isArray(action.players)||!action.players.includes(action.target)||s.downed[action.target])return fail("Invalid capture");if(action.players.length<2)return nextDay();dropFor(action.target);s.downed[action.target]=now+240000;if(action.players.every(id=>s.downed[id]))return nextDay();return success();}
-    case "revive": {const target=action.target;if(target===player||!s.downed[target]||s.downed[player])return fail("Cannot revive");const a=pos(positions[player]),b=pos(positions[target]);if(!a||!b||Math.abs(a[1]-b[1])>.65||Math.hypot(a[0]-b[0],a[2]-b[2])>1.7)return fail("Move closer to your teammate");delete s.downed[target];return success();}
+    case "revive": {const target=action.target;if(target===player||!s.downed[target]||s.downed[player])return fail("Cannot revive");const a=pos(positions[player]),b=pos(s.floorDowned[target]||positions[target]);if(!a||!b||Math.abs(a[1]-b[1])>.65||Math.hypot(a[0]-b[0],a[2]-b[2])>1.7)return fail("Move closer to your teammate");delete s.downed[target];if(s.floorDowned[target]){delete s.floorDowned[target];s.reviveExit[target]={at:now,position:[-44.1,13.285,40.65]};}return success();}
     case "revive-tick":return fail("");
     case "prop": {const id=action.id,p=pos(action.position);if(!p||typeof id!=="string"||!(/^(box:(1756|2481|3102|3105)|picture:(1732|1779|2020|2162|2164|2179|2248|2319|2547|2566|2650|2822|2926|2958|3034|3066|3129))$/.test(id)))return fail("Invalid object");if(id.startsWith("picture:")&&s.props[id])return fail("");s.props[id]={p,fallen:id.startsWith("picture:")};return success();}
     case "door": {
