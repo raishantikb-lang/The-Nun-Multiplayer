@@ -27,6 +27,10 @@ A playable first-person 3D school-horror fan project for web browsers. Explore t
 - Pause screen includes Resume and Menu; returning to the main menu leaves the current session after confirmation.
 - Nun navigation uses collision-checked movement segments, failed-route memory, backtracking, progress monitoring and alternative patrol targets. Multiplayer clients synchronize whether she is stationary while replanning.
 
+- Day introductions use a real-time deadline, and prior-day captures and Nun poses cannot interrupt the next day. Day five is titled The Last Day; failing the fifth day ends the shared game.
+- Game over uses a six-second silent cinematic at the existing prayer marker, with an inverted camera effect and a fade to the black Game Over screen and Back to menu button.
+- Navigation retains usable routes, limits reversals, smooths turning and acceleration, and uses stricter crawl clearance checks.
+
 ## Controls
 
 - Desktop: WASD or arrow keys to move; drag to look; E to interact, Q to drop, C to crouch.
