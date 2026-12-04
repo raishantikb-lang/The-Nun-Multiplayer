@@ -31,6 +31,8 @@ A playable first-person 3D school-horror fan project for web browsers. Explore t
 - Game over uses a six-second silent cinematic at the existing prayer marker, with an inverted camera effect and a fade to the black Game Over screen and Back to menu button.
 - Navigation retains usable routes, limits reversals, smooths turning and acceleration, and uses stricter crawl clearance checks.
 
+- Build 15 moves the Nun's initial spawn upstairs into the kitchen, restricts crawling to low-clearance vent areas, and reduces pathfinding hesitation. Entering the detected kitchen floor opening triggers a brief first-person fade and advances the shared day (or ends the last day). The menu checks the deployed server build number.
+
 ## Controls
 
 - Desktop: WASD or arrow keys to move; drag to look; E to interact, Q to drop, C to crouch.
