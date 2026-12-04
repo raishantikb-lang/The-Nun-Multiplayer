@@ -111,3 +111,5 @@ export function assignSpawns(candidates,random=Math.random){
   if(!visit(0))throw new Error("No valid unique spawn assignment");
   return result;
 }
+
+// Build 17 clean release

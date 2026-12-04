@@ -57,3 +57,5 @@ render=function(){if(endingStartedAt!==null||fallScene){localRender();return;}co
 start=function(){if(online)return notify("Return to lobby to restart");return localStart();};
 $("play").onclick=()=>{if(online){paused=false;$("cover").classList.add("hide");}else localStart();};$("use").onclick=use;$("drop").onclick=drop;$("restart").onclick=()=>{if(online)location.reload();else localStart();};$("netPublic").onclick=()=>create(false);$("netPrivate").onclick=()=>create(true);$("netJoin").onclick=()=>join({code:$("netCode").value.trim().toUpperCase()});$("netRefresh").onclick=refresh;$("netStart").onclick=()=>{fullscreen();send({type:"start"});};$("netLocal").onclick=()=>{difficultyMode=$("netDifficulty").value;online=false;fallRelay=null;ui.remove();};$("netEnter").onclick=()=>scheduleEntry();refresh();setInterval(()=>{if(online)send({type:"ping"});else refresh();},4000);
 })();
+
+// Build 17 clean release

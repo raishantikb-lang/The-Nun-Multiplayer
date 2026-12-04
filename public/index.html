@@ -2,3 +2,4 @@
 const status=document.getElementById("status"),play=document.getElementById("play");
 async function check(){try{const [shell,pack,version]=await Promise.all([fetch("/school.html",{method:"HEAD",cache:"no-cache"}),fetch("/school.pack",{method:"HEAD",cache:"no-cache"}),fetch("/api/version",{cache:"no-cache"})]);if(!shell.ok||!pack.ok||/text\/html/i.test(pack.headers.get("content-type")||""))throw Error("Original 3D assets are not hosted yet.");if(!version.ok)throw Error("Multiplayer server unavailable.");const info=await version.json();if(info.protocol!==3||info.build!=="ritual-17")throw Error("Build 17 has not deployed yet. Reopen this page after deployment.");status.textContent="Build 17 ready to play.";play.disabled=false;play.onclick=()=>location.assign("/school.html?v=ritual-17");}catch(e){status.textContent=e.message;play.disabled=true;}}check();
 </script></body></html>
+<!-- Build 17 clean release -->
