@@ -21,6 +21,9 @@ A playable first-person 3D school-horror fan project for web browsers. Explore t
 - The third bathroom-area room is locked; its low vent opens using the crowbar. Refined doorway opening and nearby side vision; head tracking and hammer-grip adjustment.
 - Skin-weighted, bent-limb crouch and crawl animations are generated from the existing player model at load time, without an extra asset upload.
 
+- Chase music and detection cues play only for the pursued player. Three humming recordings and four idle speech clips rotate with silent intervals. Detection and noise investigations have occasional alternate speech cues; the electric lever plays before the temporary power-restored sound, and the impact cue is delayed by one second after capture.
+- The original-quality event audio update is loaded from `public/nun-audio-events.zip` without extraction.
+
 ## Controls
 
 - Desktop: WASD or arrow keys to move; drag to look; E to interact, Q to drop, C to crouch.
