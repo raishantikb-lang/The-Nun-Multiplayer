@@ -69,7 +69,7 @@ function moveTo(p,dx,dz,h,ai=false){if(!ai&&playing&&!dayChange&&!finished&&!fal
 function safeSpawn(p){let a=initPos(p);if(!blocked(a[0],a[2],a[1],1.38,.18))return a;for(let r=.2;r<1.9;r+=.2)for(let i=0;i<12;i++){let q=[p[0]+Math.cos(i*Math.PI/6)*r,p[1],p[2]+Math.sin(i*Math.PI/6)*r],a=initPos(q);if(!blocked(a[0],a[2],a[1],1.38,.18))return a}return a}
 const kitchenPatrol=[[-44.81,13.28,39.128],[-45.91,13.28,36.82],[-44.7,13.28,38.15],[-45.74,13.28,41.11]];
 function kitchenSpawn(){const seeds=kitchenPatrol;for(const p of seeds){const y=floorAt(p[0],p[2],13.65,12.95);if(Number.isFinite(y)&&!blocked(p[0],p[2],y,1.55,.18,true))return [p[0],y,p[2]];}return safeSpawn(seeds[0]);}
-const kitchenDeparture=[[-44.1,13.285,40.65],[-43.52,13.285,40.65],[-42.25,13.285,40.65],[-42.25,13.285,37.65],[-39.0,13.28,37.65],[-38.1,13.28,41.75],[-38.1,13.28,42.82],[-36.9,13.28,42.82]];
+const kitchenDeparture=[[-44.1,13.285,40.65],[-43.52,13.285,40.65],[-42.25,13.285,40.65],[-42.25,13.285,37.65],[-39.0,13.28,37.65],[-38.1,13.28,41.75],[-38.1,13.28,43.02],[-36.9,13.28,43.02]];
 function primeKitchenRoute(){nun.departureIndex=0;nun.nextIdle=clock+22;nun.moveSpeed=difficultyMode==='extreme'?1.85:1.03;nun.until=clock+35;
  const first=kitchenDeparture[0];if(navSegment(nun.p,first,true,false)){navGoal=first.slice();navPath=[first.slice()];navWanted=first.slice();navTime=clock+.5;nun.yaw=Math.atan2(first[0]-nun.p[0],first[2]-nun.p[2]);return true;}
  for(const p of kitchenPatrol.slice(1)){const y=navFloor(p[0],p[2],nun.p[1]),q=[p[0],y,p[2]];if(Number.isFinite(y)&&hd(nun.p,q)>.6&&navSegment(nun.p,q,true,false)){navGoal=q;navPath=[q.slice()];navWanted=q.slice();navTime=clock+.5;nun.yaw=Math.atan2(q[0]-nun.p[0],q[2]-nun.p[2]);return true;}}
