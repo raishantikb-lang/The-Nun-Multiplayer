@@ -1,7 +1,7 @@
 // Original-rule adaptation. Geometry, exact scene spawn slots and AI integration are separate.
 // Original level3 MonoBehaviour 6801 references two nail transforms: 2840 and 2841.
 export function initialPuzzle() {
-  return {revision:0,downed:{},floorDowned:{},reviveExit:{},bathroomVent:false,doors:{},positions:{},props:{},power:false,shutters:false,shutterStartedAt:null,locker:false,nails:[],trapdoor:false,mascot:false,pieces:[],nunState:"roaming",prayerUntil:0,safeKeyTaken:false,safe:"locked",escaped:false,held:{},items:{cable:"scene",code:"scene",crowbar:"scene",goat:"scene",blanket:"scene",scissors:"locker",wings:"mascot",safeKey:"waist",masterKey:"safe",...Object.fromEntries([1873,1955,2049,2051,2480,2484,2633,2748,2781,2884,2940,3079].map(n=>["book:"+n,"scene"]))},day:1,dayStartedAt:0,gameOver:false,gameOverAt:null};
+  return {revision:0,downed:{},floorDowned:{},reviveExit:{},bathroomVent:false,doors:{},positions:{},falls:{},props:{},power:false,shutters:false,shutterStartedAt:null,locker:false,nails:[],trapdoor:false,mascot:false,pieces:[],nunState:"roaming",prayerUntil:0,safeKeyTaken:false,safe:"locked",escaped:false,held:{},items:{cable:"scene",code:"scene",crowbar:"scene",goat:"scene",blanket:"scene",scissors:"locker",wings:"mascot",safeKey:"waist",masterKey:"safe",...Object.fromEntries([1873,1955,2049,2051,2480,2484,2633,2748,2781,2884,2940,3079].map(n=>["book:"+n,"scene"]))},day:1,dayStartedAt:0,gameOver:false,gameOverAt:null};
 }
 
 export function applyPuzzle(s, player, action, host, now) {
@@ -11,10 +11,11 @@ export function applyPuzzle(s, player, action, host, now) {
   if(s.escaped||s.gameOver)return fail("Game finished");
   const held=()=>s.held[player]||null;
   const consume=(item,where)=>{delete s.held[player];s.items[item]=where;};
-  s.downed ||= {};s.floorDowned ||= {};s.reviveExit ||= {};s.doors ||= {};s.positions ||= {};s.props ||= {};for(const n of [1873,1955,2049,2051,2480,2484,2633,2748,2781,2884,2940,3079]){const k="book:"+n;if(!(k in s.items))s.items[k]="scene";}
+  s.downed ||= {};s.floorDowned ||= {};s.reviveExit ||= {};s.doors ||= {};s.positions ||= {};s.falls ||= {};s.props ||= {};for(const n of [1873,1955,2049,2051,2480,2484,2633,2748,2781,2884,2940,3079]){const k="book:"+n;if(!(k in s.items))s.items[k]="scene";}
   const pos=value=>Array.isArray(value)&&value.length===3&&value.every(v=>typeof v==="number"&&Number.isFinite(v)&&Math.abs(v)<500)?value:null;
   const remember=(item,value)=>{const p=pos(value);if(p)s.positions[item]=p;};
-  const positions=action.positions||{};const dropFor=id=>{const item=s.held[id];if(item){const at=pos(positions[id]);remember(item,at?[at[0],at[1]+.13,at[2]]:null);s.items[item]="dropped";delete s.held[id];}};
+  const rememberFall=(item,from,to)=>{const a=pos(from),b=pos(to);if(!b)return false;remember(item,b);delete s.falls[item];if(a&&a[1]>=b[1]&&a[1]-b[1]<30&&Math.hypot(a[0]-b[0],a[2]-b[2])<3){s.falls[item]={from:a,to:b,at:now,duration:Math.max(150,Math.min(1600,Math.sqrt(2*Math.max(0,a[1]-b[1])/9.81)*1000))};}return true;};
+  const positions=action.positions||{};const dropFor=id=>{const item=s.held[id];if(item){const at=pos(positions[id]);if(at)rememberFall(item,[at[0],at[1]+1,at[2]],[at[0],at[1]+.13,at[2]]);s.items[item]="dropped";delete s.held[id];}};
   const nextDay=()=>{for(const id of Object.keys(s.held))dropFor(id);s.downed={};s.floorDowned={};s.reviveExit={};s.nunState="roaming";s.prayerUntil=0;if(Number(s.day)>=5){s.day=5;s.gameOver=true;s.gameOverAt=now;}else{s.day=Number(s.day)+1;s.dayStartedAt=now;}return success();};
   if(Number.isInteger(action.expectedDay)&&action.expectedDay!==s.day)return fail("Day already changed");
   if(Object.values(s.downed).some(deadline=>deadline<=now))return nextDay();
@@ -27,7 +28,7 @@ export function applyPuzzle(s, player, action, host, now) {
     case "revive-tick":return fail("");
     case "prop": {const id=action.id,p=pos(action.position);if(!p||typeof id!=="string"||!(/^(box:(1756|2481|3102|3105)|picture:(1732|1779|2020|2162|2164|2179|2248|2319|2547|2566|2650|2822|2926|2958|3034|3066|3129))$/.test(id)))return fail("Invalid object");if(id.startsWith("picture:")&&s.props[id])return fail("");s.props[id]={p,fallen:id.startsWith("picture:")};return success();}
     case "door": {
-      if(typeof action.group!=="string"||!(/^(door:[0-9]+|window|lockerDoor)$/.test(action.group)))return fail("Invalid door");
+      if(typeof action.group!=="string"||!(/^(door:[0-9]+|lockerDoor)$/.test(action.group)))return fail("Invalid door");
       if(["door:2266","door:1900"].includes(action.group))return fail("This door is locked");
       if(action.group==="lockerDoor"&&!s.locker)return fail("Locker Code required");
       const isTrap=["door:2014","door:3113","door:2896","door:3200"].includes(action.group);
@@ -48,13 +49,13 @@ export function applyPuzzle(s, player, action, host, now) {
       if(typeof item!=="string"||!Object.prototype.hasOwnProperty.call(s.items,item))return fail("Unknown item");
       if(item==="safeKey"&&s.items[item]==="waist"&&(s.nunState!=="praying"||s.prayerUntil<=now))return fail("Now is not the best time");
       if(held())return fail("Drop the object you are holding first");
-      if(!["scene","dropped","waist"].includes(s.items[item]))return fail("Object unavailable");
+      if(!["scene","dropped","waist"].includes(s.items[item]))return fail("Object unavailable");if(s.falls[item]&&now<s.falls[item].at+s.falls[item].duration)return fail("Object is falling");delete s.falls[item];
       if(item==="safeKey"&&s.items[item]==="waist")s.safeKeyTaken=true;
       s.items[item]="held";s.held[player]=item;return success();
     }
     case "drop": {
       const item=held();if(!item)return fail("No object held");
-      remember(item,action.position);consume(item,"dropped");return success();
+      if(!rememberFall(item,action.from,action.position))return fail("Invalid drop position");consume(item,"dropped");return success();
     }
     case "disconnect": {
       if(!held())return fail("");
@@ -79,7 +80,7 @@ export function applyPuzzle(s, player, action, host, now) {
     case "cut-rope":
       if(held()!=="scissors")return fail("Scissors required");
       if(!s.shutters||s.mascot)return fail("Object unavailable");
-      s.mascot=true;s.items.wings="scene";remember("wings",action.position);return success();
+      if(!rememberFall("wings",action.from,action.position))return fail("Invalid landing position");s.mascot=true;s.items.wings="scene";s.eagleFellAt=now;return success();
     case "skeleton": {
       const item=held();if(!["goat","blanket","wings"].includes(item)||s.pieces.includes(item))return fail("Incorrect skeleton object");
       consume(item,"installed");s.pieces.push(item);return success(s.pieces.length+"/3");
