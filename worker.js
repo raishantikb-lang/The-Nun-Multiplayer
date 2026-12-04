@@ -3,7 +3,7 @@ import {chooseMarkers} from "./game/original-spawns.mjs";
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
-    if(url.pathname==="/api/version")return Response.json({protocol:3,build:"ritual-19"},{headers:{"Access-Control-Allow-Origin":"*","Cache-Control":"no-store"}});
+    if(url.pathname==="/api/version")return Response.json({protocol:3,build:"ritual-20"},{headers:{"Access-Control-Allow-Origin":"*","Cache-Control":"no-store"}});
     if(url.pathname.startsWith("/api/")&&request.method==="OPTIONS")return new Response(null,{status:204,headers:{"Access-Control-Allow-Origin":"*","Access-Control-Allow-Methods":"GET, POST, OPTIONS","Access-Control-Allow-Headers":"Content-Type"}});
     if (url.pathname.startsWith("/api/") || url.pathname === "/ws") {
       const id = env.LOBBY.idFromName("global-lobby");
@@ -219,6 +219,6 @@ export class Lobby {
   }
 }
 
-// Deployment retry: Build 19 (no runtime changes).
+// Deployment retry: Build 20 (no runtime changes).
 
-// Build 19 clean release
+// Build 20 clean release
