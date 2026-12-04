@@ -15,11 +15,12 @@ export function applyPuzzle(s, player, action, host, now) {
   const pos=value=>Array.isArray(value)&&value.length===3&&value.every(v=>typeof v==="number"&&Number.isFinite(v)&&Math.abs(v)<500)?value:null;
   const remember=(item,value)=>{const p=pos(value);if(p)s.positions[item]=p;};
   const positions=action.positions||{};const dropFor=id=>{const item=s.held[id];if(item){const at=pos(positions[id]);remember(item,at?[at[0],at[1]+.13,at[2]]:null);s.items[item]="dropped";delete s.held[id];}};
-  const nextDay=()=>{for(const id of Object.keys(s.held))dropFor(id);s.downed={};s.nunState="roaming";s.prayerUntil=0;if(s.day>=5){s.day=5;s.gameOver=true;s.gameOverAt=now;}else{s.day++;s.dayStartedAt=now;}return success();};
+  const nextDay=()=>{for(const id of Object.keys(s.held))dropFor(id);s.downed={};s.nunState="roaming";s.prayerUntil=0;if(Number(s.day)>=5){s.day=5;s.gameOver=true;s.gameOverAt=now;}else{s.day=Number(s.day)+1;s.dayStartedAt=now;}return success();};
   if(Number.isInteger(action.expectedDay)&&action.expectedDay!==s.day)return fail("Day already changed");
   if(Object.values(s.downed).some(deadline=>deadline<=now))return nextDay();
-  if(s.downed[player]&&!["revive-tick","down-player","next-day","nun-state","disconnect"].includes(action.type))return fail("You need to be revived");
+  if(s.downed[player]&&!["revive-tick","down-player","next-day","nun-state","disconnect","floor-fail"].includes(action.type))return fail("You need to be revived");
   switch(action.type){
+    case "floor-fail": {const p=pos(positions[player]);if(!p||p[0]<-51.5||p[0]>-47.8||p[2]<39.45||p[2]>43.4||p[1]<12.5||p[1]>14.3)return fail("Not at the kitchen opening");return nextDay();}
     case "bathroom-vent":if(s.bathroomVent)return fail("Vent already open");if(held()!=="crowbar")return fail("Crowbar required");s.bathroomVent=true;return success("Vent opened");
     case "down-player": {if(!host||!Array.isArray(action.players)||!action.players.includes(action.target)||s.downed[action.target])return fail("Invalid capture");if(action.players.length<2)return nextDay();dropFor(action.target);s.downed[action.target]=now+240000;if(action.players.every(id=>s.downed[id]))return nextDay();return success();}
     case "revive": {const target=action.target;if(target===player||!s.downed[target]||s.downed[player])return fail("Cannot revive");const a=pos(positions[player]),b=pos(positions[target]);if(!a||!b||Math.abs(a[1]-b[1])>.65||Math.hypot(a[0]-b[0],a[2]-b[2])>1.7)return fail("Move closer to your teammate");delete s.downed[target];return success();}
