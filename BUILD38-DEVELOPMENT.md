@@ -41,3 +41,7 @@ Each original GLB may also be provided as a corresponding `.txt` containing stan
 ## Revision 7 — assets installed, public test candidate
 
 The five Base64 model files are present with matching Git blob SHA-1 values and decoded original SHA-256 values. Updated the version to `ritual-38`, revision 7, corrected credits, and stopped the autonomous student from falling back to follow behavior when a prerequisite is unavailable. Syntax and simulated server role checks passed. Main is updated as a public test candidate at the project owner's direction; no claim of finished device testing is made. Keep the stable Build 37 commit available for rollback.
+
+## Revision 10 — story and Nun animation fixes
+
+Decode story models one at a time. Retry the actual rig and animation data without textures if embedded texture decoding fails, then try the original Enda model. Story time and temporary ambience start only after successful first-frame rendering; a blocked audio autoplay has an explicit enable button. Frame rendering failures go to the subtitle-only fallback rather than silently closing. Manual Nun animations keep the final frame briefly, can be cancelled using their own button, and only a completed valid game tag advances the day. Browser rendering, Android and live multiplayer testing remain outstanding.

@@ -108,7 +108,7 @@ async function readModels(pack,progress,cancelled){
   if(cancelled())throw Error('Loading cancelled');
   const name=packNames[i];progress('Preparing character '+(i+1)+' / '+packNames.length+' — '+name);
   await new Promise(r=>setTimeout(r,0));
-  models[name]=await deadline(loader.parseAsync(pack[name],location.origin+'/'),90000,name+' decoding');
+  models[name]=await deadline(loader.parseAsync(pack[name],location.origin+'/'),45000,name+' decoding');
   delete pack[name];
  }
  return models;
@@ -130,7 +130,17 @@ export async function showStory(ctx){
  const fade=document.createElement('div');fade.style.cssText='position:absolute;inset:0;z-index:2;background:#000;opacity:1;pointer-events:none';
  const skip=document.createElement('button');skip.textContent='Skip loading';skip.style.cssText='position:absolute;right:3vw;top:3vh;z-index:5;border-radius:5px;padding:10px 20px;background:#171717b0';
  const back=document.createElement('button');back.textContent='Back to menu';back.style.cssText='position:absolute;left:3vw;top:3vh;z-index:5;border-radius:5px;padding:10px 16px;background:#171717b0';layer.append(fade,caption,message,skip,back);document.body.append(layer);
- let closed=false,abandoned=false,renderer=null,scene=null,frame=0,actors=[],resources=[],pendingChoose=null,activeFetch=null,ambience=null;function stopAmbience(){if(ambience){ambience.pause();ambience=null;}}
+ let closed=false,abandoned=false,renderer=null,scene=null,frame=0,actors=[],resources=[],pendingChoose=null,activeFetch=null,ambience=null,soundButton=null;
+ function stopAmbience(){if(ambience){ambience.pause();ambience=null;}soundButton?.remove();soundButton=null;}
+ function startAmbience(){
+  if(closed||abandoned||!ctx.ambience)return;
+  try{ambience=ctx.ambience.cloneNode(true);ambience.loop=true;ambience.volume=.32;ambience.currentTime=0;
+   ambience.play().catch(()=>{if(closed||abandoned||!ambience)return;
+    soundButton=document.createElement('button');soundButton.textContent='Enable scene sound';soundButton.style.cssText='position:absolute;right:3vw;bottom:3vh;z-index:5;border-radius:5px;padding:8px 12px;background:#171717dd';
+    layer.append(soundButton);soundButton.onclick=()=>{ambience?.play().then(()=>{soundButton?.remove();soundButton=null;}).catch(()=>{});};
+   });
+  }catch(e){console.warn('Story ambience unavailable',e);}
+ }
  function close(){if(closed)return;closed=true;abandoned=true;stopAmbience();activeFetch?.abort();cancelAnimationFrame(frame);pendingChoose?.(null);for(const a of actors){a.mixer.stopAllAction();a.mixer.uncacheRoot(a.source);}const disposed=new Set();scene?.traverse(o=>{if(o.geometry&&!disposed.has(o.geometry)){disposed.add(o.geometry);o.geometry.dispose();}for(const m of Array.isArray(o.material)?o.material:[o.material])if(m&&!disposed.has(m)){disposed.add(m);for(const v of Object.values(m))if(v?.isTexture&&!disposed.has(v)){disposed.add(v);v.dispose();}m.dispose();}});for(const x of resources)if(!disposed.has(x))x.dispose?.();renderer?.dispose();renderer?.forceContextLoss();layer.remove();ctx.onClose?.();}
  back.onclick=close;
  function fallback(reason){
@@ -164,37 +174,56 @@ export async function showStory(ctx){
  function pickArchive(reason){return new Promise(resolve=>{message.textContent='Hosted models could not load. '+reason+'\nChoose the original Build 38 story ZIP, or press Skip loading for subtitles.';const input=document.createElement('input');input.type='file';input.accept='.zip,application/zip';input.style.cssText='margin:14px auto;max-width:80vw;touch-action:auto';message.append(input);pendingChoose=resolve;input.onchange=()=>{pendingChoose=null;resolve(input.files?.[0]||null);};});}
  try{
   message.textContent='Loading story assets…';
-  let pack={};
-  try{
-   for(let i=0;i<packNames.length;i++){
-    if(abandoned||closed)return;
-    const name=packNames[i],txtName=name.replace(/\.glb$/,'.txt');
-    message.textContent='Loading character '+(i+1)+' / '+packNames.length+' — '+txtName;
-    let bytes;
-    if(name==='enda.glb'){try{bytes=decodeText(await getModel('/enda-story.txt',true),3074712);const h=new DataView(bytes);if(h.getUint32(0,true)!==0x46546c67||h.getUint32(4,true)!==2||h.getUint32(8,true)!==bytes.byteLength)throw Error('Invalid compact Enda model');pack[name]=bytes;continue;}catch(e){if(closed||abandoned)return;console.warn('Compact Enda unavailable, trying original',e);}}
+  // Decode each model immediately instead of retaining every downloaded GLB in memory.
+  let models={};
+  const loader=new GLTFLoader();
+  const parseModel=async(name,bytes,label)=>{
+   if(closed||abandoned)throw Error('Loading cancelled');
+   message.textContent='Preparing '+label+'…';
+   await new Promise(r=>setTimeout(r,0));
+   const model=await deadline(loader.parseAsync(bytes,location.origin+'/'),45000,label+' decoding');
+   if(!model.scene)throw Error(label+' has no scene');
+   return model;
+  };
+  // If Android cannot decode the embedded textures, retain the real mesh, rig and clips.
+  function untexturedGLB(bytes){
+   const v=new DataView(bytes),n=v.getUint32(12,true),jsonEnd=20+n;
+   if(v.getUint32(16,true)!==0x4e4f534a||jsonEnd>bytes.byteLength)throw Error('Invalid model JSON');
+   const j=JSON.parse(new TextDecoder().decode(new Uint8Array(bytes,20,n)));
+   for(const m of j.materials||[]){delete m.normalTexture;delete m.occlusionTexture;delete m.emissiveTexture;delete m.extensions;if(m.pbrMetallicRoughness){delete m.pbrMetallicRoughness.baseColorTexture;delete m.pbrMetallicRoughness.metallicRoughnessTexture;}}
+   delete j.textures;delete j.images;delete j.samplers;
+   const encoded=new TextEncoder().encode(JSON.stringify(j)),padded=(encoded.length+3)&~3,tail=new Uint8Array(bytes,jsonEnd);
+   const out=new Uint8Array(20+padded+tail.length),h=new DataView(out.buffer);h.setUint32(0,0x46546c67,true);h.setUint32(4,2,true);h.setUint32(8,out.length,true);h.setUint32(12,padded,true);h.setUint32(16,0x4e4f534a,true);out.fill(32,20,20+padded);out.set(encoded,20);out.set(tail,20+padded);return out.buffer;
+  }
+  async function hosted(name){
+   const label=name==='enda.glb'?'Sister Enda':name.replace('.glb','');
+   if(name==='enda.glb'){
     try{
-     const encoded=(await getModel('/'+txtName,true)).replace(/\s+/g,'');
-     if(abandoned||closed)return;
-     if(encoded.length!==Math.ceil(manifest[name][0]/3)*4)throw Error('Unexpected text length: '+txtName);
-     const out=new Uint8Array(manifest[name][0]);let pos=0;
-     for(let j=0;j<encoded.length;j+=32768){const chunk=atob(encoded.slice(j,j+32768));for(let k=0;k<chunk.length;k++)out[pos++]=chunk.charCodeAt(k);}
-     bytes=out.buffer;await verify(name,bytes);
-    }catch(textError){
-     if(abandoned||closed)return;
-     message.textContent='Trying binary model '+(i+1)+' / '+packNames.length+' — '+name;
-     bytes=await getModel('/'+name,false);await verify(name,bytes);
-    }
-    pack[name]=bytes;
+     const compact=decodeText(await getModel('/enda-story.txt',true),3074712),h=new DataView(compact);
+     if(h.getUint32(0,true)!==0x46546c67||h.getUint32(4,true)!==2||h.getUint32(8,true)!==compact.byteLength)throw Error('Invalid compact Enda model');
+     try{return await parseModel(name,compact,label);}
+     catch(e){if(closed||abandoned)throw e;console.warn('Compact Enda texture/decoder failure',e);
+      try{return await parseModel(name,untexturedGLB(compact),label+' (low-memory mode)');}catch(e2){console.warn('Low-memory Enda unavailable',e2);}
+     }
+    }catch(e){if(closed||abandoned)throw e;console.warn('Compact Enda unavailable, trying original',e);}
    }
+   const txtName=name.replace(/\.glb$/,'.txt');let bytes;
+   try{bytes=decodeText(await getModel('/'+txtName,true),manifest[name][0]);await verify(name,bytes);}
+   catch(e){if(closed||abandoned)throw e;bytes=await getModel('/'+name,false);await verify(name,bytes);}
+   try{return await parseModel(name,bytes,label);}
+   catch(e){if(closed||abandoned)throw e;return await parseModel(name,untexturedGLB(bytes),label+' (low-memory mode)');}
+  }
+  try{
+   for(const name of packNames){if(closed||abandoned)return;models[name]=await hosted(name);}
   }catch(individualError){
-   if(abandoned||closed)return;
-   console.warn('Individual story model failed',individualError);
+   if(closed||abandoned)return;
+   console.warn('Individual story model failed',individualError);models={};
    message.textContent='Checking backup story archive…';
+   let pack;
    try{pack=await readStoryPack(await getModel('/story-assets.zip',false));}
    catch(archiveError){if(closed||abandoned)return;const f=await pickArchive(individualError.message||String(individualError));if(!f||closed||abandoned)return;message.textContent='Checking local story archive…';pack=await readStoryPack(await f.arrayBuffer());}
+   models=await readModels(pack,t=>message.textContent=t,()=>closed||abandoned);
   }
-  if(closed||abandoned)return;
-  const models=await readModels(pack,t=>message.textContent=t,()=>closed||abandoned);pack=null;
   if(closed||abandoned)return;
   message.textContent='Preparing school scenes…';
   await new Promise(r=>setTimeout(r,0));
@@ -238,9 +267,16 @@ export async function showStory(ctx){
   function showHandover(){
    sisters.forEach(a=>a.hide());sisters[1].show();sisters[1].place(giver,face(giver,receiver));sisters[1].play('idle_basket');rod.show();rod.place(receiver,face(receiver,giver));rod.play('idle_look');baby.show();baby.group.rotation.z=Math.PI*.42;madeline.place(layout.witness,face(layout.witness,middle));madeline.play('IdleNormal');for(const q of shutters)q.obj.position.y=q.y+2.75;
   }
-  message.style.display='none';try{if(ctx.ambience){ambience=ctx.ambience.cloneNode(true);ambience.loop=true;ambience.volume=.32;ambience.play().catch(()=>{layer.addEventListener('pointerdown',()=>{if(!closed&&!abandoned&&ambience)ambience.play().catch(()=>{});},{once:true});});}}catch(e){console.warn('Story ambience unavailable',e);}skip.textContent='Skip scene';fade.style.opacity='1';skip.onclick=()=>{const t=(performance.now()-start)/1000;const next=[2,6,10,14,17,19.5,25,28.5,31].find(x=>x>t+.15);if(next===undefined||next===31){close();return;}if(t<17&&next>=19.5){setShot(5,shots.handover);showHandover();}start=performance.now()-next*1000;};
+  // The first actual frame must succeed before the soundtrack or story clock begins.
+  message.textContent='Rendering first scene…';
+  camera.position.set(...shots.group.eye);camera.lookAt(...shots.group.target);
+  renderer.render(scene,camera);
+  await new Promise(resolve=>requestAnimationFrame(resolve));
+  if(closed||abandoned)return;
+  previous=start=performance.now();message.style.display='none';startAmbience();skip.textContent='Skip scene';fade.style.opacity='1';skip.onclick=()=>{const t=(performance.now()-start)/1000;const next=[2,6,10,14,17,19.5,25,28.5,31].find(x=>x>t+.15);if(next===undefined||next===31){close();return;}if(t<17&&next>=19.5){setShot(5,shots.handover);showHandover();}start=performance.now()-next*1000;};
   function tick(now){
-   if(closed)return;
+   if(closed||abandoned)return;
+   try{
    const t=(now-start)/1000,dt=clamp((now-previous)/1000,0,.05);previous=now;
    if(t>=31){stopAmbience();fade.style.opacity='1';caption.textContent='Story complete';caption.style.bottom='45%';skip.textContent='Back to menu';skip.onclick=close;return;}
    let alpha=0,text='';
@@ -259,6 +295,7 @@ export async function showStory(ctx){
    const width=innerWidth,height=innerHeight;if(renderer.domElement.clientWidth!==width||renderer.domElement.clientHeight!==height)renderer.setSize(width,height,false);if(camera.aspect!==width/height){camera.aspect=width/height;camera.updateProjectionMatrix();}
    for(const a of actors)if(a.group.visible)a.mixer.update(dt);
    renderer.render(scene,camera);frame=requestAnimationFrame(tick);
+   }catch(error){console.warn('Story rendering:',error);fallback(error?.message||String(error));}
   }
   frame=requestAnimationFrame(tick);
  }catch(error){if(!closed&&!abandoned){console.warn('Story load:',error);fallback(error?.message||String(error));}}
