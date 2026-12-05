@@ -3,7 +3,7 @@ import {chooseMarkers} from "./game/original-spawns.mjs";
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
-    if(url.pathname==="/api/version")return Response.json({protocol:3,build:"ritual-30"},{headers:{"Access-Control-Allow-Origin":"*","Cache-Control":"no-store"}});
+    if(url.pathname==="/api/version")return Response.json({protocol:3,build:"ritual-31"},{headers:{"Access-Control-Allow-Origin":"*","Cache-Control":"no-store"}});
     if(url.pathname.startsWith("/api/")&&request.method==="OPTIONS")return new Response(null,{status:204,headers:{"Access-Control-Allow-Origin":"*","Access-Control-Allow-Methods":"GET, POST, OPTIONS","Access-Control-Allow-Headers":"Content-Type"}});
     if (url.pathname.startsWith("/api/") || url.pathname === "/ws") {
       const id = env.LOBBY.idFromName("global-lobby");
@@ -128,6 +128,15 @@ export class Lobby {
     try { data = JSON.parse(message); } catch { return; }
     if(data.type==="ping"){try{ws.send(JSON.stringify({type:"pong"}));}catch{}const room=await this.state.storage.get("room:"+info.roomId);if(room?.started){const expired=await this.state.storage.transaction(async tx=>{const key="puzzle:"+info.roomId,p=await tx.get(key);if(!p||p.escaped||p.gameOver||!Object.values(p.downed||{}).some(t=>t<=Date.now()))return null;const positions=Object.fromEntries(this.players(info.roomId).filter(a=>a.position).map(a=>[a.playerId,[a.position.x,a.position.y,a.position.z]]));const result=applyPuzzle(p,info.playerId,{type:"revive-tick",positions},false,Date.now());if(result.ok){await tx.put(key,p);return p;}return null;});if(expired)this.broadcast(info.roomId,{type:"puzzle-state",state:expired,serverTime:Date.now()});}return;}
     if(data.type==="bot-pose"||data.type==="bot-command"){const room=await this.state.storage.get("room:"+info.roomId);if(!room?.bot||!room.started)return;if(data.type==="bot-command"){if(typeof data.task==="string"&&["follow","escape","avoid","cable","code","crowbar","goat","blanket","scissors","wings","safeKey","masterKey"].includes(data.task))this.broadcast(info.roomId,{type:"bot-command",task:data.task,requester:info.playerId},ws);return;}if(this.hostId(info.roomId)!==info.playerId||!Array.isArray(data.p)||data.p.length!==3||!data.p.every(v=>Number.isFinite(v)&&Math.abs(v)<500)||!Number.isFinite(data.yaw))return;info.botPosition=data.p;ws.serializeAttachment(info);this.broadcast(info.roomId,{type:"bot-pose",p:data.p,yaw:data.yaw,animation:["idle","walk","crouch","downed"].includes(data.animation)?data.animation:"idle",moving:!!data.moving},ws);return;}
+    if(data.type==="hammer-flight"||data.type==="hammer-clear"){
+      if(this.hostId(info.roomId)!==info.playerId)return;
+      const room=await this.state.storage.get("room:"+info.roomId);
+      if(!room?.started||!["hard","extreme"].includes(room.difficulty)||!Number.isInteger(data.seq)||data.seq<1||!Number.isInteger(data.day)||data.day<1||data.day>5)return;
+      if(data.type==="hammer-clear"){this.broadcast(info.roomId,{type:"hammer-clear",seq:data.seq,day:data.day},ws);return;}
+      const point=p=>Array.isArray(p)&&p.length===3&&p.every(v=>typeof v==="number"&&Number.isFinite(v)&&Math.abs(v)<500);
+      if(!point(data.from)||!point(data.to)||!Number.isFinite(data.duration)||data.duration<.1||data.duration>2)return;
+      this.broadcast(info.roomId,{type:"hammer-flight",seq:data.seq,day:data.day,from:data.from,to:data.to,duration:data.duration},ws);return;
+    }
     if(data.type==="nun-pose"){
       if(this.hostId(info.roomId)!==info.playerId)return;
       const p=data.p;
@@ -219,6 +228,6 @@ export class Lobby {
   }
 }
 
-// Deployment retry: Build 30 (no runtime changes).
+// Deployment retry: Build 31 (no runtime changes).
 
-// Build 30 clean release
+// Build 31 clean release
