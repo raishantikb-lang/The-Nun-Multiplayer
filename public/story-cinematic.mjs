@@ -43,6 +43,7 @@ function fit(ctx,p){
  const q=[p[0],y,p[2]];return ctx.open(q)?q:null;
 }
 function nearby(ctx,anchor,max=5){
+ if(!anchor)return [];
  const candidates=[];
  for(const radius of [.6,1,1.5,2,2.6,3.2,4,5,6]){if(radius>max)continue;for(let j=0;j<16;j++){
   const q=fit(ctx,offset(anchor,radius,j*Math.PI/8));if(q)candidates.push(q);
@@ -64,7 +65,7 @@ export function stageLayout(ctx){
  const steps=ctx.stairs.slice().sort((a,b)=>d(a,meeting)-d(b,meeting));
  const watcher=steps.map(p=>fit(ctx,p)).find(Boolean)||nearby(ctx,steps[0],2)[0];
  if(!watcher)throw Error('No clear staircase position.');
- const doors=nearby(ctx,entrance,4).sort((a,b)=>d(a,entrance)-d(b,entrance));
+ const doors=nearby(ctx,entrance,6).sort((a,b)=>d(a,entrance)-d(b,entrance));
  let delivery=null;
  for(const a of doors){const b=doors.find(b=>d(a,b)>.95&&d(a,b)<1.65&&Math.abs(a[1]-b[1])<.15&&ctx.clear(elevated(a,1),elevated(b,1)));if(b){delivery=[a,b];break;}}
  if(!delivery)throw Error('No clear handover space near the entrance.');

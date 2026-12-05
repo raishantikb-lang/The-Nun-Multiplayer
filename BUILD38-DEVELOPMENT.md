@@ -37,3 +37,7 @@ The story loader now checks the five original GLBs in `public/` individually (ro
 ## Revision 6 — Base64 text uploads
 
 Each original GLB may also be provided as a corresponding `.txt` containing standard Base64, with optional whitespace. Binary GLB and text models can be mixed. The loader verifies decoded byte length, GLB header, and SHA-256 before parsing. No model content or texture quality is changed. The ZIP and local ZIP selection remain fallback paths. Upload the five text files individually to `public/` if the binary upload fails. Device testing and deployment remain pending.
+
+## Revision 7 — assets installed, public test candidate
+
+The five Base64 model files are present with matching Git blob SHA-1 values and decoded original SHA-256 values. Updated the version to `ritual-38`, revision 7, corrected credits, and stopped the autonomous student from falling back to follow behavior when a prerequisite is unavailable. Syntax and simulated server role checks passed. Main is updated as a public test candidate at the project owner's direction; no claim of finished device testing is made. Keep the stable Build 37 commit available for rollback.

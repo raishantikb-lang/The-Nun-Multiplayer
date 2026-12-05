@@ -96,7 +96,7 @@ The Nun | Nun — wub; Ancient key — purpura98; evil nun 2 key — dallas.wilk
 - **[Baby (Fully Rigged)](https://skfb.ly/oGoqo)** — omermedia; [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Supplied file: `baby_fully_rigged.glb`. Intended use: Baby; rigged, no authored animation clips.
 - **[Evil Nun 2 \| Sister Madeline](https://skfb.ly/opNWz)** — Vince Louis; [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Supplied file: `young_evilnun.glb`. Intended use: Young Madeline; rigged, 21 animation clips.
 
-These credits describe supplied Build 38 story assets, not yet bundled in the game. Licence information was supplied by the project director: CC BY 4.0 permits commercial and non-commercial reuse subject to its conditions, including attribution, licence link and indicating modifications. The source listings and underlying character rights have not been independently verified; no endorsement is implied. No changes to these source models are claimed yet.
+These credits describe supplied Build 38 story assets, now bundled as verified Base64 text files in the game. Licence information was supplied by the project director: CC BY 4.0 permits commercial and non-commercial reuse subject to its conditions, including attribution, licence link and indicating modifications. The source listings and underlying character rights have not been independently verified; no endorsement is implied. No changes to these source models are claimed yet.
 
 ### Audio, artwork and typography
 
@@ -135,3 +135,7 @@ The View Story renderer loads the five supplied GLB models from `public/story-as
 Build 38 revision 5 also accepts the five original GLBs uploaded separately into `public/`, without renaming. The ZIP is optional. Each asset is verified against its original size and SHA-256 before playback.
 
 Revision 6 accepts Base64 text representations `rod.txt`, `enda.txt`, `phillipa.txt`, `baby_fully_rigged.txt`, and `young_evilnun.txt` in `public/` as a lossless alternative to GLB uploads. Do not merely rename a GLB file to .txt; use the encoded files. Original model attribution remains unchanged.
+
+### Build 38 revision 7 — public test candidate
+
+All five text models were uploaded into `public/` and their Git blob hashes match the original lossless text archive. The original decoded GLB hashes also match the cinematic manifest. Previous development notes above are historical. The new modes, story assets and story renderer are now included in this candidate. JavaScript syntax and simulated role authorization have been checked; actual Android/WebGL rendering, autonomous bot puzzle completion and two-phone gameplay still require playtesting. The story is a non-graphic fan interpretation and the ending is a prayer scene.
