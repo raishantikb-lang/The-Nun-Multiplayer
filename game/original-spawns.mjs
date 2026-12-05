@@ -2,68 +2,52 @@
 export const spawnMarkers = {
   "cable": [
     [
-      "1743",
-      "kitchen drawer 3",
-      -47.377,
-      14.047,
-      41.461,
-      "cocina_cajon3"
+      "2009",
+      "dental drawer",
+      -37.999,
+      13.922,
+      39.22,
+      "Dental_drawer"
+    ],
+    [
+      "2931",
+      "dental drawer 1",
+      -37.886,
+      13.759,
+      39.504,
+      "Dental_drawer1"
+    ],
+    [
+      "3082",
+      "dental drawer (1)",
+      -37.966,
+      14.029,
+      39.751,
+      "Dental_drawer (1)"
     ],
     [
       "1907",
-      "garage cabinet",
+      "garage cupboard beside goat head",
       -49.034,
       14.047,
       36.93,
       "Garage_Cabinet (1)"
     ],
     [
-      "1960",
-      "kitchen drawer 0",
-      -47.249,
-      14.047,
-      38.967,
-      "cocina_cajon_0"
+      "2041",
+      "goat-head cupboard adjacent shelf",
+      -48.993,
+      14.166,
+      38.751,
+      "CarageCabinet"
     ],
     [
       "2056",
-      "kitchen shelf",
-      -44.479,
-      14.728,
-      35.38,
-      "school_zombie_estanteria_cocina"
-    ],
-    [
-      "2326",
-      "kitchen drawer 1",
-      -47.208,
-      14.047,
-      39.962,
-      "cocina_cajon1"
-    ],
-    [
-      "2330",
-      "school table",
-      -21.157,
-      10.503,
-      42.899,
-      "TableSchool01aOld (1)"
-    ],
-    [
-      "2867",
-      "kitchen drawer 2",
-      -47.277,
-      14.047,
-      40.648,
-      "cocina_cajon2"
-    ],
-    [
-      "3225",
-      "wood storage",
-      -42.852,
-      10.634,
-      36.873,
-      "Wood_Storage"
+      "cupboard beside radio",
+      -46.6,
+      14.43,
+      35.15,
+      "radio-cupboard"
     ]
   ],
   "code": [
