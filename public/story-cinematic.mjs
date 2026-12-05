@@ -16,7 +16,7 @@ const vec=a=>new THREE.Vector3(...a);
 const elevated=(a,h)=>[a[0],a[1]+h,a[2]];
 const offset=(a,r,t)=>[a[0]+Math.cos(t)*r,a[1],a[2]+Math.sin(t)*r];
 const face=(a,b)=>Math.atan2(b[0]-a[0],b[2]-a[2]);
-const packNames=Object.keys(manifest);
+const packNames=['enda.glb','phillipa.glb','young_evilnun.glb','rod.glb','baby_fully_rigged.glb'];
 async function verify(name,bytes){
  const [size,hash]=manifest[name];if(bytes.byteLength!==size)throw Error('Unexpected file size: '+name);
  const u=new Uint8Array(bytes),view=new DataView(bytes);
@@ -108,7 +108,7 @@ async function readModels(pack,progress,cancelled){
   if(cancelled())throw Error('Loading cancelled');
   const name=packNames[i];progress('Preparing character '+(i+1)+' / '+packNames.length+' — '+name);
   await new Promise(r=>setTimeout(r,0));
-  models[name]=await deadline(loader.parseAsync(pack[name],location.origin+'/'),30000,name+' decoding');
+  models[name]=await deadline(loader.parseAsync(pack[name],location.origin+'/'),90000,name+' decoding');
   delete pack[name];
  }
  return models;
@@ -130,12 +130,12 @@ export async function showStory(ctx){
  const fade=document.createElement('div');fade.style.cssText='position:absolute;inset:0;z-index:2;background:#000;opacity:1;pointer-events:none';
  const skip=document.createElement('button');skip.textContent='Skip loading';skip.style.cssText='position:absolute;right:3vw;top:3vh;z-index:5;border-radius:5px;padding:10px 20px;background:#171717b0';
  const back=document.createElement('button');back.textContent='Back to menu';back.style.cssText='position:absolute;left:3vw;top:3vh;z-index:5;border-radius:5px;padding:10px 16px;background:#171717b0';layer.append(fade,caption,message,skip,back);document.body.append(layer);
- let closed=false,abandoned=false,renderer=null,scene=null,frame=0,actors=[],resources=[],pendingChoose=null,activeFetch=null;
- function close(){if(closed)return;closed=true;abandoned=true;activeFetch?.abort();cancelAnimationFrame(frame);pendingChoose?.(null);for(const a of actors){a.mixer.stopAllAction();a.mixer.uncacheRoot(a.source);}const disposed=new Set();scene?.traverse(o=>{if(o.geometry&&!disposed.has(o.geometry)){disposed.add(o.geometry);o.geometry.dispose();}for(const m of Array.isArray(o.material)?o.material:[o.material])if(m&&!disposed.has(m)){disposed.add(m);for(const v of Object.values(m))if(v?.isTexture&&!disposed.has(v)){disposed.add(v);v.dispose();}m.dispose();}});for(const x of resources)if(!disposed.has(x))x.dispose?.();renderer?.dispose();renderer?.forceContextLoss();layer.remove();ctx.onClose?.();}
+ let closed=false,abandoned=false,renderer=null,scene=null,frame=0,actors=[],resources=[],pendingChoose=null,activeFetch=null,ambience=null;function stopAmbience(){if(ambience){ambience.pause();ambience=null;}}
+ function close(){if(closed)return;closed=true;abandoned=true;stopAmbience();activeFetch?.abort();cancelAnimationFrame(frame);pendingChoose?.(null);for(const a of actors){a.mixer.stopAllAction();a.mixer.uncacheRoot(a.source);}const disposed=new Set();scene?.traverse(o=>{if(o.geometry&&!disposed.has(o.geometry)){disposed.add(o.geometry);o.geometry.dispose();}for(const m of Array.isArray(o.material)?o.material:[o.material])if(m&&!disposed.has(m)){disposed.add(m);for(const v of Object.values(m))if(v?.isTexture&&!disposed.has(v)){disposed.add(v);v.dispose();}m.dispose();}});for(const x of resources)if(!disposed.has(x))x.dispose?.();renderer?.dispose();renderer?.forceContextLoss();layer.remove();ctx.onClose?.();}
  back.onclick=close;
  function fallback(reason){
   if(closed||abandoned)return;
-  abandoned=true;activeFetch?.abort();pendingChoose?.(null);cancelAnimationFrame(frame);
+  abandoned=true;stopAmbience();activeFetch?.abort();pendingChoose?.(null);cancelAnimationFrame(frame);
   renderer?.domElement&&(renderer.domElement.style.display='none');
   fade.style.opacity='1';message.style.display='grid';caption.textContent='';let n=0;
   function next(){
@@ -149,13 +149,19 @@ export async function showStory(ctx){
  skip.onclick=()=>fallback('');
  async function getModel(path,asText){
   const ctrl=new AbortController();activeFetch=ctrl;
-  const timer=setTimeout(()=>ctrl.abort(),18000);
+  let timer;const refresh=()=>{clearTimeout(timer);timer=setTimeout(()=>ctrl.abort(),45000);};refresh();
   try{
    const response=await fetch(path,{cache:'no-cache',signal:ctrl.signal});
    if(!response.ok)throw Error(path+' HTTP '+response.status);
-   return asText?await response.text():await response.arrayBuffer();
+   if(!response.body)return asText?await response.text():await response.arrayBuffer();
+   const reader=response.body.getReader(),parts=[];let total=0;
+   const expected=Number(response.headers.get('content-length'))||0;
+   while(true){const {done,value}=await reader.read();if(done)break;refresh();parts.push(value);total+=value.byteLength;message.textContent='Downloading '+path.split('/').pop()+' — '+(total/1048576).toFixed(1)+' MB'+(expected?' / '+(expected/1048576).toFixed(1)+' MB':'');}
+   const bytes=new Uint8Array(total);let p=0;for(const part of parts){bytes.set(part,p);p+=part.length;}return asText?new TextDecoder().decode(bytes):bytes.buffer;
   }finally{clearTimeout(timer);if(activeFetch===ctrl)activeFetch=null;}
  }
+ function decodeText(encoded,size){encoded=encoded.replace(/\s+/g,'');if(encoded.length!==Math.ceil(size/3)*4)throw Error('Unexpected model text length');const out=new Uint8Array(size);let pos=0;for(let j=0;j<encoded.length;j+=32768){const chunk=atob(encoded.slice(j,j+32768));for(let k=0;k<chunk.length;k++)out[pos++]=chunk.charCodeAt(k);}if(pos!==size)throw Error('Model length mismatch');return out.buffer;}
+ function pickArchive(reason){return new Promise(resolve=>{message.textContent='Hosted models could not load. '+reason+'\nChoose the original Build 38 story ZIP, or press Skip loading for subtitles.';const input=document.createElement('input');input.type='file';input.accept='.zip,application/zip';input.style.cssText='margin:14px auto;max-width:80vw;touch-action:auto';message.append(input);pendingChoose=resolve;input.onchange=()=>{pendingChoose=null;resolve(input.files?.[0]||null);};});}
  try{
   message.textContent='Loading story assets…';
   let pack={};
@@ -165,6 +171,7 @@ export async function showStory(ctx){
     const name=packNames[i],txtName=name.replace(/\.glb$/,'.txt');
     message.textContent='Loading character '+(i+1)+' / '+packNames.length+' — '+txtName;
     let bytes;
+    if(name==='enda.glb'){try{bytes=decodeText(await getModel('/enda-story.txt',true),3074712);const h=new DataView(bytes);if(h.getUint32(0,true)!==0x46546c67||h.getUint32(4,true)!==2||h.getUint32(8,true)!==bytes.byteLength)throw Error('Invalid compact Enda model');pack[name]=bytes;continue;}catch(e){if(closed||abandoned)return;console.warn('Compact Enda unavailable, trying original',e);}}
     try{
      const encoded=(await getModel('/'+txtName,true)).replace(/\s+/g,'');
      if(abandoned||closed)return;
@@ -184,7 +191,7 @@ export async function showStory(ctx){
    console.warn('Individual story model failed',individualError);
    message.textContent='Checking backup story archive…';
    try{pack=await readStoryPack(await getModel('/story-assets.zip',false));}
-   catch(archiveError){throw Error('Model download failed: '+(individualError.message||individualError));}
+   catch(archiveError){if(closed||abandoned)return;const f=await pickArchive(individualError.message||String(individualError));if(!f||closed||abandoned)return;message.textContent='Checking local story archive…';pack=await readStoryPack(await f.arrayBuffer());}
   }
   if(closed||abandoned)return;
   const models=await readModels(pack,t=>message.textContent=t,()=>closed||abandoned);pack=null;
@@ -193,7 +200,7 @@ export async function showStory(ctx){
   await new Promise(r=>setTimeout(r,0));
   if(closed||abandoned)return;
   const layout=stageLayout(ctx);
-  renderer=new THREE.WebGLRenderer({antialias:false,alpha:false,powerPreference:'high-performance'});renderer.setPixelRatio(Math.min(devicePixelRatio,1.25));renderer.setSize(innerWidth,innerHeight,false);renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.setClearColor(0x141515);renderer.domElement.style.cssText='position:absolute;inset:0;width:100%;height:100%;z-index:1';
+  renderer=new THREE.WebGLRenderer({antialias:false,alpha:false,powerPreference:'high-performance'});renderer.setPixelRatio(Math.min(devicePixelRatio,1));renderer.setSize(innerWidth,innerHeight,false);renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.setClearColor(0x141515);renderer.domElement.style.cssText='position:absolute;inset:0;width:100%;height:100%;z-index:1';
   layer.insertBefore(renderer.domElement,fade);
   scene=new THREE.Scene();scene.background=new THREE.Color(0x131313);scene.add(new THREE.HemisphereLight(0xe6e8e5,0x51443f,1.8));const fill=new THREE.DirectionalLight(0xffe2bf,1.4);fill.position.set(-12,20,20);scene.add(fill);
   const camera=new THREE.PerspectiveCamera(68,innerWidth/innerHeight,.045,80),textureCache=new Map(),materialCache=new Map(),shutters=[];
@@ -231,11 +238,11 @@ export async function showStory(ctx){
   function showHandover(){
    sisters.forEach(a=>a.hide());sisters[1].show();sisters[1].place(giver,face(giver,receiver));sisters[1].play('idle_basket');rod.show();rod.place(receiver,face(receiver,giver));rod.play('idle_look');baby.show();baby.group.rotation.z=Math.PI*.42;madeline.place(layout.witness,face(layout.witness,middle));madeline.play('IdleNormal');for(const q of shutters)q.obj.position.y=q.y+2.75;
   }
-  message.style.display='none';skip.textContent='Skip scene';fade.style.opacity='1';skip.onclick=()=>{const t=(performance.now()-start)/1000;const next=[2,6,10,14,17,19.5,25,28.5,31].find(x=>x>t+.15);if(next===undefined||next===31){close();return;}if(t<17&&next>=19.5){setShot(5,shots.handover);showHandover();}start=performance.now()-next*1000;};
+  message.style.display='none';try{if(ctx.ambience){ambience=ctx.ambience.cloneNode(true);ambience.loop=true;ambience.volume=.32;ambience.play().catch(()=>{layer.addEventListener('pointerdown',()=>{if(!closed&&!abandoned&&ambience)ambience.play().catch(()=>{});},{once:true});});}}catch(e){console.warn('Story ambience unavailable',e);}skip.textContent='Skip scene';fade.style.opacity='1';skip.onclick=()=>{const t=(performance.now()-start)/1000;const next=[2,6,10,14,17,19.5,25,28.5,31].find(x=>x>t+.15);if(next===undefined||next===31){close();return;}if(t<17&&next>=19.5){setShot(5,shots.handover);showHandover();}start=performance.now()-next*1000;};
   function tick(now){
    if(closed)return;
    const t=(now-start)/1000,dt=clamp((now-previous)/1000,0,.05);previous=now;
-   if(t>=31){fade.style.opacity='1';caption.textContent='Story complete';caption.style.bottom='45%';skip.textContent='Back to menu';skip.onclick=close;return;}
+   if(t>=31){stopAmbience();fade.style.opacity='1';caption.textContent='Story complete';caption.style.bottom='45%';skip.textContent='Back to menu';skip.onclick=close;return;}
    let alpha=0,text='';
    if(t<2){setShot(0,shots.group);alpha=1;text='The Betrayal — unofficial fan story';}
    else if(t<6){setShot(1,shots.group);alpha=1-smooth((t-2)/.8);}
