@@ -127,3 +127,7 @@ Email: [testrai032@gmail.com](mailto:testrai032@gmail.com)
 ### Build 38 development revision 2 (not a finished release)
 
 Experimental solo and two-player Nun roles, walk/run and third-person controls, tag-based round progression, and an explicitly labeled View Story storyboard preview. The supplied 3D models are credited above but not yet distributed with the game. Live gameplay tests remain outstanding.
+
+### Build 38 cinematic development (revision 4)
+
+The View Story renderer loads the five supplied GLB models from `public/story-assets.zip`, validates their original sizes and SHA-256 checksums and uses their authored rigs/animations in the school. Source models are unmodified; display scale, placement and animation playback are adapted. If the archive is not installed, users can select the original archive locally for testing. The story renderer uses Three.js 0.160.1 (MIT licence), loaded on demand from jsDelivr. The archive is not yet committed; this branch is a development candidate, not a tested production release.
