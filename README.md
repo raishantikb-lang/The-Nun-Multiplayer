@@ -133,3 +133,5 @@ Experimental solo and two-player Nun roles, walk/run and third-person controls, 
 The View Story renderer loads the five supplied GLB models from `public/story-assets.zip`, validates their original sizes and SHA-256 checksums and uses their authored rigs/animations in the school. Source models are unmodified; display scale, placement and animation playback are adapted. If the archive is not installed, users can select the original archive locally for testing. The story renderer uses Three.js 0.160.1 (MIT licence), loaded on demand from jsDelivr. The archive is not yet committed; this branch is a development candidate, not a tested production release.
 
 Build 38 revision 5 also accepts the five original GLBs uploaded separately into `public/`, without renaming. The ZIP is optional. Each asset is verified against its original size and SHA-256 before playback.
+
+Revision 6 accepts Base64 text representations `rod.txt`, `enda.txt`, `phillipa.txt`, `baby_fully_rigged.txt`, and `young_evilnun.txt` in `public/` as a lossless alternative to GLB uploads. Do not merely rename a GLB file to .txt; use the encoded files. Original model attribution remains unchanged.

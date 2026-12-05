@@ -33,3 +33,7 @@ Replaced the text-only storyboard with an on-demand Three.js 3D story renderer u
 ## Revision 5 — individual model upload
 
 The story loader now checks the five original GLBs in `public/` individually (rod.glb, enda.glb, phillipa.glb, baby_fully_rigged.glb, young_evilnun.glb), verifying each original SHA-256 and length. If unavailable, it falls back to the existing ZIP and local-file picker. The original model bytes have not changed. Actual cinematic playtesting and deployment remain outstanding.
+
+## Revision 6 — Base64 text uploads
+
+Each original GLB may also be provided as a corresponding `.txt` containing standard Base64, with optional whitespace. Binary GLB and text models can be mixed. The loader verifies decoded byte length, GLB header, and SHA-256 before parsing. No model content or texture quality is changed. The ZIP and local ZIP selection remain fallback paths. Upload the five text files individually to `public/` if the binary upload fails. Device testing and deployment remain pending.

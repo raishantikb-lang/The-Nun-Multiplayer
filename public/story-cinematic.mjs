@@ -119,7 +119,20 @@ export async function showStory(ctx){
   let pack;
   try {
    pack={};
-   for(const name of packNames){const response=await fetch('/'+name,{cache:'no-cache'});if(!response.ok)throw Error('Model missing: '+name);const bytes=await response.arrayBuffer();await verify(name,bytes);pack[name]=bytes;}
+   for(const name of packNames){
+    let bytes;
+    try{const response=await fetch('/'+name,{cache:'no-cache'});if(!response.ok)throw Error('Model missing: '+name);bytes=await response.arrayBuffer();await verify(name,bytes);}
+    catch(binaryError){
+     const txtName=name.replace(/\.glb$/,'.txt'),response=await fetch('/'+txtName,{cache:'no-cache'});
+     if(!response.ok)throw Error('Model missing: '+name+' or '+txtName);
+     const encoded=(await response.text()).replace(/\s+/g,'');
+     if(encoded.length!==Math.ceil(manifest[name][0]/3)*4)throw Error('Unexpected text length: '+txtName);
+     const decoded=atob(encoded),out=new Uint8Array(decoded.length);
+     for(let i=0;i<decoded.length;i++)out[i]=decoded.charCodeAt(i);
+     bytes=out.buffer;await verify(name,bytes);
+    }
+    pack[name]=bytes;
+   }
   }catch(individualError){
    pack=null;
    try{const response=await fetch('/story-assets.zip',{cache:'no-cache'});if(!response.ok)throw Error('Archive not hosted');pack=await readStoryPack(await response.arrayBuffer());}catch(archiveError){console.warn('Hosted story assets unavailable',individualError,archiveError);}
