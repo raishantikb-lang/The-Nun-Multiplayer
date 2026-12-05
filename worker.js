@@ -6,7 +6,7 @@ const quotaResponse=()=>Response.json({code:"DAILY_QUOTA",error:"Server Limit Re
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
-    if(url.pathname==="/api/version")return Response.json({protocol:3,build:"ritual-38-dev",revision:1},{headers:{"Access-Control-Allow-Origin":"*","Cache-Control":"no-store"}});
+    if(url.pathname==="/api/version")return Response.json({protocol:3,build:"ritual-38-dev",revision:2},{headers:{"Access-Control-Allow-Origin":"*","Cache-Control":"no-store"}});
     if(url.pathname.startsWith("/api/")&&request.method==="OPTIONS")return new Response(null,{status:204,headers:{"Access-Control-Allow-Origin":"*","Access-Control-Allow-Methods":"GET, POST, OPTIONS","Access-Control-Allow-Headers":"Content-Type"}});
     if (url.pathname.startsWith("/api/") || url.pathname === "/ws") {
       const id = env.LOBBY.idFromName("global-lobby");
@@ -34,7 +34,7 @@ export class Lobby {
         if (room.private) continue;
         const id = key.slice(5);
         const count = this.players(id).length;
-        if (count === 1 && !room.started) rooms.push({ id, name: room.name, players: count, maxPlayers: 2, difficulty:room.difficulty });
+        if (count === 1 && !room.started) rooms.push({ id, name: room.name, players: count, maxPlayers: 2, difficulty:room.difficulty,nunSlot:room.nunSlot||0 });
       }
       return Response.json({ rooms });
     }
@@ -67,7 +67,7 @@ export class Lobby {
           if(!code)return {status:503,body:{error:"Could not create a unique room code. Try again."}};
         }
         const difficulty=["easy","normal","hard","extreme","ghost"].includes(body.difficulty)?body.difficulty:"normal";
-        const room={name:String(body.name||"School Room").slice(0,24),private:isPrivate,code,difficulty,bot:body.bot===true,started:false,created:now,emptySince:now};
+        const nunSlot=body.nunSlot===1||body.nunSlot===2?body.nunSlot:0;const room={name:String(body.name||"School Room").slice(0,24),private:isPrivate,code,difficulty,bot:!nunSlot&&body.bot===true,nunSlot,started:false,created:now,emptySince:now};
         await tx.put("room:"+roomId,room);
         if(code)await tx.put("code:"+code,roomId);
         return {status:200,body:{roomId,code,name:room.name}};
@@ -100,14 +100,17 @@ export class Lobby {
       const pair = new WebSocketPair();
       const [client, server] = Object.values(pair);
       const playerId = saved?.playerId||crypto.randomUUID().slice(0, 8);
+      const occupiedSlots=new Set(sockets.map(s=>s.deserializeAttachment()?.slot).filter(Boolean));
+      const slot=saved?.slot||(occupiedSlots.has(1)?2:1);
+      if(room.nunSlot&&(occupiedSlots.has(slot)||sockets.some(s=>s.deserializeAttachment()?.playerId===playerId)))return new Response("Player already connected",{status:409});
       const token=resume&&saved?resume:crypto.randomUUID();
-      await this.state.storage.put("resume:"+roomId+":"+token,{playerId});
-      const isHost = sockets.length === 0;
-      server.serializeAttachment({ roomId, playerId, isHost, token, x: sockets.length ? 11 : 3, y: sockets.length ? 10 : 3 });
+      await this.state.storage.put("resume:"+roomId+":"+token,{playerId,slot});
+      const isHost = room.nunSlot?slot===1:sockets.length===0;
+      server.serializeAttachment({ roomId, playerId, isHost, slot, token, x: sockets.length ? 11 : 3, y: sockets.length ? 10 : 3 });
       this.state.acceptWebSocket(server, [roomId]);
       const current = this.players(roomId);
-      server.send(JSON.stringify({ type: "welcome", playerId, token, isHost, started: !!room.started, difficulty: room.difficulty || "normal", bot:!!room.bot, players: current.filter(p => p.playerId !== playerId) }));
-      this.broadcast(roomId, { type: "presence", players: this.players(roomId), hostId: this.hostId(roomId), difficulty: room.difficulty || "normal", bot:!!room.bot });
+      server.send(JSON.stringify({ type: "welcome", playerId, token, isHost, slot, nunSlot:room.nunSlot||0, started: !!room.started, difficulty: room.difficulty || "normal", bot:!!room.bot, players: current.filter(p => p.playerId !== playerId) }));
+      this.broadcast(roomId, { type: "presence", players: this.players(roomId), hostId: this.hostId(roomId), difficulty: room.difficulty || "normal", bot:!!room.bot,nunSlot:room.nunSlot||0 });
       return new Response(null, { status: 101, webSocket: client });
     }
     return new Response("The Nun Multiplayer server is running.", { status: 200 });
@@ -150,14 +153,15 @@ export class Lobby {
     if(data.type==="hammer-flight"||data.type==="hammer-clear"){
       if(this.hostId(info.roomId)!==info.playerId)return;
       const room=await this.state.storage.get("room:"+info.roomId);
-      if(!room?.started||!["hard","extreme"].includes(room.difficulty)||!Number.isInteger(data.seq)||data.seq<1||!Number.isInteger(data.day)||data.day<1||data.day>5)return;
+      if(!room?.started||room.nunSlot||!["hard","extreme"].includes(room.difficulty)||!Number.isInteger(data.seq)||data.seq<1||!Number.isInteger(data.day)||data.day<1||data.day>5)return;
       if(data.type==="hammer-clear"){this.broadcast(info.roomId,{type:"hammer-clear",seq:data.seq,day:data.day},ws);return;}
       const point=p=>Array.isArray(p)&&p.length===3&&p.every(v=>typeof v==="number"&&Number.isFinite(v)&&Math.abs(v)<500);
       if(!point(data.from)||!point(data.to)||!Number.isFinite(data.duration)||data.duration<.1||data.duration>2)return;
       this.broadcast(info.roomId,{type:"hammer-flight",seq:data.seq,day:data.day,from:data.from,to:data.to,duration:data.duration},ws);return;
     }
     if(data.type==="nun-pose"){
-      if(this.hostId(info.roomId)!==info.playerId)return;
+      const room=await this.state.storage.get("room:"+info.roomId);
+      if(!room?.started||(room.nunSlot?info.slot!==room.nunSlot:this.hostId(info.roomId)!==info.playerId))return;
       const p=data.p;
       if(!Array.isArray(p)||p.length!==3||!p.every(v=>typeof v==="number"&&Number.isFinite(v)&&Math.abs(v)<500)||!Number.isFinite(data.yaw)||!["walking","idle","chasing","searching","inspecting","praying","starting-pray","attacking"].includes(data.mode))return;
       this.broadcast(info.roomId,{type:"nun-pose",day:Number.isInteger(data.day)?Math.max(1,Math.min(5,data.day)):null,p,yaw:data.yaw,mode:data.mode,navStill:!!data.navStill,chaseTarget:typeof data.chaseTarget==="string"&&(this.players(info.roomId).some(p=>p.playerId===data.chaseTarget)||data.chaseTarget==="bot-friend")?data.chaseTarget:null,crawl:!!data.crawl,investigateFast:!!data.investigateFast,idleClip:['idle1','idle2','idle3'].includes(data.idleClip)?data.idleClip:'idle1',headLook:Math.max(-1.05,Math.min(1.05,Number(data.headLook)||0)),attackTarget:typeof data.attackTarget==="string"?data.attackTarget.slice(0,32):null,vocal:['hum','hum2','hum3','noiseVoice','speech1','speech2','speech3','speech4'].includes(data.vocal)?data.vocal:null,vocalSeq:Math.max(0,Number(data.vocalSeq)||0),vocalRemaining:Math.max(0,Math.min(30,Number(data.vocalRemaining)||0)),prayerRemaining:Math.max(0,Math.min(40,Number(data.prayerRemaining)||0)),prayerElapsed:Math.max(0,Math.min(40,Number(data.prayerElapsed)||0)),inspectRemaining:Math.max(0,Math.min(10,Number(data.inspectRemaining)||0)),attackDuration:Math.max(0,Math.min(10,Number(data.attackDuration)||0))},ws);return;
@@ -173,7 +177,7 @@ export class Lobby {
         const key="puzzle:"+info.roomId;
         let puzzle=await tx.get(key);
         if(!puzzle){puzzle=initialPuzzle();puzzle.spawns=chooseMarkers();await tx.put(key,puzzle);}
-        const players=this.players(info.roomId),positions=Object.fromEntries(players.filter(a=>a.position).map(a=>[a.playerId,[a.position.x,a.position.y,a.position.z]]));const isHost=this.hostId(info.roomId)===info.playerId,botActor=room.bot&&isHost&&data.bot===true;const bp=players.find(p=>p.isHost)?.botPosition;if(room.bot&&bp)positions["bot-friend"]=bp;const action={...data.action};if(["down-player","revive","revive-tick","next-day","floor-fail"].includes(action.type)){action.players=players.map(a=>a.playerId);if(room.bot&&bp)action.players.push("bot-friend");action.positions=positions;}const outcome=applyPuzzle(puzzle,botActor?"bot-friend":info.playerId,action,isHost&&!botActor,Date.now());
+        const players=this.players(info.roomId),positions=Object.fromEntries(players.filter(a=>a.position).map(a=>[a.playerId,[a.position.x,a.position.y,a.position.z]]));const isHost=this.hostId(info.roomId)===info.playerId,botActor=room.bot&&isHost&&data.bot===true;const bp=players.find(p=>p.isHost)?.botPosition;if(room.bot&&bp)positions["bot-friend"]=bp;const action={...data.action};if(room.nunSlot){const isNun=info.slot===room.nunSlot;if(action.type==="nun-tag"){const target=players.find(p=>p.slot!==room.nunSlot),a=positions[info.playerId],b=positions[target?.playerId];if(!isNun||!a||!b||target?.animation?.startsWith("hide:")||Math.hypot(a[0]-b[0],a[1]-b[1],a[2]-b[2])>2||puzzle.nunState==="praying"||action.expectedDay!==puzzle.day)return {ok:false,message:"Tag unavailable",state:puzzle};action.type="next-day";action.positions=positions;}else if(action.type==="floor-fail"&&!isNun){action.type="next-day";action.positions=positions;}else if(isNun&&!["door","nun-state"].includes(action.type)||!isNun&&["next-day","nun-state","down-player","revive","revive-tick"].includes(action.type))return {ok:false,message:"Action unavailable for this role",state:puzzle};}if(["down-player","revive","revive-tick","next-day","floor-fail"].includes(action.type)){action.players=players.map(a=>a.playerId);if(room.bot&&bp)action.players.push("bot-friend");action.positions=positions;}const outcome=applyPuzzle(puzzle,botActor?"bot-friend":info.playerId,action,room.nunSlot?(info.slot===room.nunSlot||action.type==="next-day"):isHost&&!botActor,Date.now());
         if(outcome.ok)await tx.put(key,puzzle);
         return outcome;
       });
@@ -181,7 +185,7 @@ export class Lobby {
       if(result.ok)this.broadcast(info.roomId,{type:"puzzle-state",state:result.state,serverTime:Date.now()},ws);
       return;
     }
-    if(data.type==="room-settings"){const room=await this.state.storage.get("room:"+info.roomId);if(room&&!room.started&&this.hostId(info.roomId)===info.playerId&&["ghost","easy","normal","hard","extreme"].includes(data.difficulty)){room.difficulty=data.difficulty;await this.state.storage.put("room:"+info.roomId,room);this.broadcast(info.roomId,{type:"presence",players:this.players(info.roomId),hostId:info.playerId,difficulty:room.difficulty,bot:!!room.bot});}return;}
+    if(data.type==="room-settings"){const room=await this.state.storage.get("room:"+info.roomId);if(room&&!room.started&&this.hostId(info.roomId)===info.playerId&&["ghost","easy","normal","hard","extreme"].includes(data.difficulty)){room.difficulty=data.difficulty;await this.state.storage.put("room:"+info.roomId,room);this.broadcast(info.roomId,{type:"presence",players:this.players(info.roomId),hostId:info.playerId,difficulty:room.difficulty,bot:!!room.bot,nunSlot:room.nunSlot||0});}return;}
     if (data.type === "start") {
       if (this.hostId(info.roomId) === info.playerId && this.players(info.roomId).length>=2) {
         const room=await this.state.storage.get("room:"+info.roomId);
@@ -231,7 +235,8 @@ export class Lobby {
       });
       if(updated)this.broadcast(info.roomId,{type:"puzzle-state",state:updated},ws);
       const sockets = this.state.getWebSockets(info.roomId).filter(s=>s!==ws&&s.readyState===1);
-      if (sockets.length && info.isHost) {
+      const closingRoom=await this.state.storage.get("room:"+info.roomId);
+      if (sockets.length && info.isHost&&!closingRoom?.nunSlot) {
         const next = sockets[0].deserializeAttachment();
         if (next) {
           next.isHost = true;
@@ -242,7 +247,7 @@ export class Lobby {
         const key="room:"+info.roomId,room=await tx.get(key);
         if(room&&!this.state.getWebSockets(info.roomId).some(s=>s!==ws&&s.readyState===1)){room.emptySince=Date.now();await tx.put(key,room);}
       });
-      this.state.storage.get("room:" + info.roomId).then(room => this.broadcast(info.roomId, { type: "presence", players: this.players(info.roomId), hostId: this.hostId(info.roomId), difficulty: room?.difficulty || "normal", bot:!!room?.bot }));
+      this.state.storage.get("room:" + info.roomId).then(room => this.broadcast(info.roomId, { type: "presence", players: this.players(info.roomId), hostId: this.hostId(info.roomId), difficulty: room?.difficulty || "normal", bot:!!room?.bot,nunSlot:room?.nunSlot||0 }));
     }
   }
 

@@ -17,3 +17,7 @@ This branch is intentionally separate from the working Build 37 release. Do not 
 ## Verification required
 
 - Real Android playtest of camera collision, walk/run, tag UI, doors, AI pathfinding, reset, prayer and escape. Check classic solo/co-op regression. Test separate deployment before changing main.
+
+## Revision 2
+
+Added mutually exclusive host/guest Nun role checkboxes, server-stored role and slot assignment, player-controlled Nun pose relay for either slot, role-specific puzzle permissions and tag-based day progression. The student view renders the Nun once, rather than an additional student model. Added View Story as a timed subtitle storyboard preview only. The actual 3D story models are not yet in the repository. Browser and real two-device tests remain necessary.

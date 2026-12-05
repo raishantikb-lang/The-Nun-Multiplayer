@@ -123,3 +123,7 @@ Contact: [project repository](https://github.com/raishantikb-lang/The-Nun-Multip
 For bug reports, technical support, feedback, attribution corrections and intellectual property concerns, contact the project maintainer. Please do not send passwords, private account details or other sensitive information. This is a fangame support address, not official Keplerians support.
 
 Email: [testrai032@gmail.com](mailto:testrai032@gmail.com)
+
+### Build 38 development revision 2 (not a finished release)
+
+Experimental solo and two-player Nun roles, walk/run and third-person controls, tag-based round progression, and an explicitly labeled View Story storyboard preview. The supplied 3D models are credited above but not yet distributed with the game. Live gameplay tests remain outstanding.
