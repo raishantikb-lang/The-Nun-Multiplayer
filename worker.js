@@ -1,13 +1,18 @@
 import {initialPuzzle, applyPuzzle} from "./game/puzzle-state.mjs";
 import {chooseMarkers} from "./game/original-spawns.mjs";
+const MAX_ROOMS=10, EMPTY_ROOM_GRACE_MS=60000;
+const quotaPattern=/\b1027\b|daily[^\n]{0,100}(?:limit|quota)[^\n]{0,100}(?:exceed|reach|exhaust)|(?:exceed|reach|exhaust)[^\n]{0,100}(?:daily|free tier|free plan)[^\n]{0,100}(?:limit|quota)|free (?:tier|plan)[^\n]{0,100}(?:limit|quota)[^\n]{0,100}(?:exceed|reach|exhaust)/i;
+const quotaResponse=()=>Response.json({code:"DAILY_QUOTA",error:"Server Limit Reached. Please try again after 5:30 AM IST."},{status:503,headers:{"Access-Control-Allow-Origin":"*","Cache-Control":"no-store"}});
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
-    if(url.pathname==="/api/version")return Response.json({protocol:3,build:"ritual-36"},{headers:{"Access-Control-Allow-Origin":"*","Cache-Control":"no-store"}});
+    if(url.pathname==="/api/version")return Response.json({protocol:3,build:"ritual-36.1"},{headers:{"Access-Control-Allow-Origin":"*","Cache-Control":"no-store"}});
     if(url.pathname.startsWith("/api/")&&request.method==="OPTIONS")return new Response(null,{status:204,headers:{"Access-Control-Allow-Origin":"*","Access-Control-Allow-Methods":"GET, POST, OPTIONS","Access-Control-Allow-Headers":"Content-Type"}});
     if (url.pathname.startsWith("/api/") || url.pathname === "/ws") {
       const id = env.LOBBY.idFromName("global-lobby");
-      const response=await env.LOBBY.get(id).fetch(request);
+      let response;
+      try{response=await env.LOBBY.get(id).fetch(request);}catch(error){if(quotaPattern.test(String(error?.message||error)))return quotaResponse();return Response.json({code:"SERVER_UNAVAILABLE",error:"Server temporarily unavailable."},{status:503,headers:{"Access-Control-Allow-Origin":"*","Cache-Control":"no-store"}});}
+      if(response.status>=400&&quotaPattern.test(await response.clone().text()))return quotaResponse();
       if(url.pathname==="/ws")return response;
       const headers=new Headers(response.headers);headers.set("Access-Control-Allow-Origin","*");return new Response(response.body,{status:response.status,headers});
     }
@@ -35,27 +40,39 @@ export class Lobby {
     }
     if (url.pathname === "/api/rooms" && request.method === "POST") {
       const body = await request.json().catch(() => ({}));
-      const isPrivate = body.private === true;
-      const roomId = crypto.randomUUID().slice(0, 8);
-      let code = null;
-      if (isPrivate) {
-        const chars = "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789";
-        for (let attempt = 0; attempt < 20; attempt++) {
-          let candidate = "";
-          const bytes = crypto.getRandomValues(new Uint8Array(6));
-          for (const b of bytes) candidate += chars[b % chars.length];
-          if (!(await this.state.storage.get("code:" + candidate))) {
-            code = candidate;
-            break;
-          }
+      const result=await this.state.storage.transaction(async tx=>{
+        const now=Date.now(),rows=await tx.list({prefix:"room:"});
+        let occupied=0;
+        for(const [key,room] of rows){
+          const id=key.slice(5);
+          if(this.players(id).length||now-(room.emptySince??room.created??0)<EMPTY_ROOM_GRACE_MS){occupied++;continue;}
+          const keys=[key,"puzzle:"+id];
+          if(room.code&&(await tx.get("code:"+room.code))===id)keys.push("code:"+room.code);
+          const tokens=await tx.list({prefix:"resume:"+id+":"});
+          for(const token of tokens.keys())keys.push(token);
+          for(let n=0;n<keys.length;n+=128)await tx.delete(keys.slice(n,n+128));
         }
-        if (!code) return Response.json({ error: "Could not create a unique room code. Try again." }, { status: 503 });
-      }
-      const difficulty = ["easy", "normal", "hard", "extreme", "ghost"].includes(body.difficulty) ? body.difficulty : "normal";
-      const room = { name: String(body.name || "School Room").slice(0, 24), private: isPrivate, code, difficulty, bot:body.bot===true, started: false, created: Date.now() };
-      await this.state.storage.put("room:" + roomId, room);
-      if (code) await this.state.storage.put("code:" + code, roomId);
-      return Response.json({ roomId, code, name: room.name });
+        if(occupied>=MAX_ROOMS)return {status:409,body:{code:"ROOM_CAPACITY",error:"The server is currently full. Please try again later."}};
+        let roomId;
+        do{roomId=crypto.randomUUID().slice(0,8);}while(await tx.get("room:"+roomId));
+        const isPrivate=body.private===true;
+        let code=null;
+        if(isPrivate){
+          const chars="ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789";
+          for(let attempt=0;attempt<20;attempt++){
+            let candidate="";
+            for(const b of crypto.getRandomValues(new Uint8Array(6)))candidate+=chars[b%chars.length];
+            if(!(await tx.get("code:"+candidate))){code=candidate;break;}
+          }
+          if(!code)return {status:503,body:{error:"Could not create a unique room code. Try again."}};
+        }
+        const difficulty=["easy","normal","hard","extreme","ghost"].includes(body.difficulty)?body.difficulty:"normal";
+        const room={name:String(body.name||"School Room").slice(0,24),private:isPrivate,code,difficulty,bot:body.bot===true,started:false,created:now,emptySince:now};
+        await tx.put("room:"+roomId,room);
+        if(code)await tx.put("code:"+code,roomId);
+        return {status:200,body:{roomId,code,name:room.name}};
+      });
+      return Response.json(result.body,{status:result.status});
     }
     if (url.pathname === "/api/join" && request.method === "POST") {
       const body = await request.json().catch(() => ({}));
@@ -63,7 +80,8 @@ export class Lobby {
       if (body.code) roomId = await this.state.storage.get("code:" + String(body.code).toUpperCase()) || "";
       const room = roomId ? await this.state.storage.get("room:" + roomId) : null;
       if (!room) return Response.json({ error: "Room not found." }, { status: 404 });
-      const count = this.state.getWebSockets(roomId).length;
+      const count = this.players(roomId).length;
+      if(!count&&Date.now()-(room.emptySince??room.created??0)>=EMPTY_ROOM_GRACE_MS)return Response.json({error:"Room expired."},{status:404});
       if (room.started) return Response.json({error:"Game already started."},{status:409});
       if (count >= 2) return Response.json({ error: "This room is full (2 players maximum)." }, { status: 409 });
       return Response.json({ roomId, name: room.name });
@@ -73,9 +91,10 @@ export class Lobby {
       const roomId = url.searchParams.get("room") || "";
       const room = await this.state.storage.get("room:" + roomId);
       if (!room) return new Response("Room not found", { status: 404 });
-      const sockets = this.state.getWebSockets(roomId);
+      const sockets = this.state.getWebSockets(roomId).filter(s=>s.readyState===1);
       const resume=url.searchParams.get("resume")||"";
       const saved=resume?await this.state.storage.get("resume:"+roomId+":"+resume):null;
+      if(!sockets.length&&Date.now()-(room.emptySince??room.created??0)>=EMPTY_ROOM_GRACE_MS)return new Response("Room expired",{status:404});
       if(room.started&&!saved)return new Response("Game already started",{status:409});
       if (sockets.length >= 2) return new Response("Room full", { status: 409 });
       const pair = new WebSocketPair();
@@ -219,6 +238,10 @@ export class Lobby {
           sockets[0].serializeAttachment(next);
         }
       }
+      if(!sockets.length)await this.state.storage.transaction(async tx=>{
+        const key="room:"+info.roomId,room=await tx.get(key);
+        if(room&&!this.state.getWebSockets(info.roomId).some(s=>s!==ws&&s.readyState===1)){room.emptySince=Date.now();await tx.put(key,room);}
+      });
       this.state.storage.get("room:" + info.roomId).then(room => this.broadcast(info.roomId, { type: "presence", players: this.players(info.roomId), hostId: this.hostId(info.roomId), difficulty: room?.difficulty || "normal", bot:!!room?.bot }));
     }
   }
@@ -228,6 +251,6 @@ export class Lobby {
   }
 }
 
-// Deployment retry: Build 36 (no runtime changes).
+// Deployment retry: Build 36.1 (no runtime changes).
 
-// Build 36 clean release
+// Build 36.1 clean release
