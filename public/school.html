@@ -236,7 +236,7 @@ function advanceNavigationCore(){
  const now=clock,changed=!navWanted||hd(navWanted,navGoal)>2.4||Math.abs(navWanted[1]-navGoal[1])>.75;
  while(navPath.length&&hd(nun.p,navPath[0])<.075&&Math.abs(nun.p[1]-navPath[0][1])<.45)navPath.shift();
  if(now>=navDirectAt){navDirectAt=now+(nun.mode==='chasing'?.12:.35);
-  if(hd(nun.p,navGoal)<10&&Math.abs(nun.p[1]-navGoal[1])<.5&&lineClear(nun.p,navGoal)){navPath=[navGoal.slice()];navJob=null;navWanted=navGoal.slice();navNoRouteAt=0;navTime=now+.75;return false;}
+  if(hd(nun.p,navGoal)<10&&(stairTransit||Math.abs(nun.p[1]-navGoal[1])<.5)&&lineClear(nun.p,navGoal)){navPath=[navGoal.slice()];navJob=null;navWanted=navGoal.slice();navNoRouteAt=0;navTime=now+.75;return false;}
   // Only skip waypoints when the full shortcut is clear; never select one behind us.
   if(navPath.length>1){for(let k=Math.min(5,navPath.length-1);k>=1;k--){const p=navPath[k];if(hd(nun.p,p)<1.65&&Math.abs(nun.p[1]-p[1])<.45&&lineClear(nun.p,p)){navPath.splice(0,k);break;}}}
  }
