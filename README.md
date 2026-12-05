@@ -87,6 +87,17 @@ Brother Alex — project creator and director: creative direction, feature reque
 
 The Nun | Nun — wub; Ancient key — purpura98; evil nun 2 key — dallas.wilkerson; evil_nun_1_map is8 — yaroslavchernogalow12. These four attributions use supplied CC BY 4.0 information. Models may have been adapted for browser rendering. The source licences and any underlying rights in characters and original game content have not all been independently verified.
 
+
+### Build 38 story model contributors
+
+- **[Ice-scream-rod-sullivan](https://skfb.ly/oXwEZ)** — nitasarkar360; [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Supplied file: `rod.glb`. Intended use: Rod / Ice Cream Man; rigged, 23 animation clips.
+- **[Evil Nun 2 \| Sister Enda](https://skfb.ly/ouXqw)** — Vince Louis; [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Supplied file: `enda.glb`. Intended use: Sister Enda; rigged, 24 animation clips; intended for four of eight sisters.
+- **[Evil Nun \| Sister Philippa](https://skfb.ly/pANTn)** — Kai; [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Supplied file: `phillipa.glb`. Intended use: Sister Philippa; rigged, 12 animation clips; intended for four of eight sisters.
+- **[Baby (Fully Rigged)](https://skfb.ly/oGoqo)** — omermedia; [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Supplied file: `baby_fully_rigged.glb`. Intended use: Baby; rigged, no authored animation clips.
+- **[Evil Nun 2 \| Sister Madeline](https://skfb.ly/opNWz)** — Vince Louis; [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Supplied file: `young_evilnun.glb`. Intended use: Young Madeline; rigged, 21 animation clips.
+
+These credits describe supplied Build 38 story assets, not yet bundled in the game. Licence information was supplied by the project director: CC BY 4.0 permits commercial and non-commercial reuse subject to its conditions, including attribution, licence link and indicating modifications. The source listings and underlying character rights have not been independently verified; no endorsement is implied. No changes to these source models are claimed yet.
+
 ### Audio, artwork and typography
 
 Original game recordings, music, sound effects, character models, textures, animations, interface references and fonts remain subject to their respective rights. Menu click and item pickup recordings were supplied to the project; their source licences have not been independently verified. Where an individual asset creator is unknown, we acknowledge that gap rather than assign a false credit.

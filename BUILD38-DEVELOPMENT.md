@@ -1,0 +1,19 @@
+# Build 38 development
+
+This branch is intentionally separate from the working Build 37 release. Do not deploy as a finished release until browser and two-device tests pass.
+
+## Implemented for development testing
+
+- Solo role selector, existing student bot assigned its escape task, third-person camera with wall obstruction check, walk/run toggle, always-available hammer-shaped **tag** control, door control, five-day round progression, existing prayer animation, role-specific ending text.
+- Existing bot escape path reused, guide/follow pauses bypassed in solo Nun mode; scissors puzzle gets a dedicated approach. Autonomous completion of every puzzle is not yet verified. No claim that multiplayer Nun mode or new 3D story is complete.
+- Detailed new asset credits in README and both credit views. All five uploaded GLBs have rigs, four have authored animation clips. Model bytes are not included in this branch yet. The baby needs a pose/attachment animation.
+
+## Planned remaining work
+
+- Two-player role selection in public/private room creation; mutually exclusive host and guest Nun options, host always player one, classic co-op default. Server-authoritative role assignment and reconnection, no extra bot in asymmetric two-player rooms.
+- Third-person Nun role for either network player; synchronize movement and existing animation state independently of room host; capture as non-graphic game tag and round reset. Verify full autonomous student objective sequence and both endings, including a prayer-only final scene.
+- View Story above Play Solo: eight sisters, four Enda and four Philippa. Madeline overhears the two supplied lines near the laundry stairs. Fade to “After Some Time”; Rod receives the baby near the open shutter; Madeline witnesses it, followed by an implied off-screen confrontation and a quiet aftermath. Non-graphic cinematic, no depiction of killings or restrained victims. Label as unofficial fangame interpretation. Add skip and return to menu, subtitles, authored clips and transitions after assets can be uploaded.
+
+## Verification required
+
+- Real Android playtest of camera collision, walk/run, tag UI, doors, AI pathfinding, reset, prayer and escape. Check classic solo/co-op regression. Test separate deployment before changing main.
