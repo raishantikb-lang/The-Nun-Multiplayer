@@ -29,3 +29,7 @@ Fixed host fallback and autonomous solo-bot protect behavior. Mock server tests 
 ## Revision 4 — cinematic integration
 
 Replaced the text-only storyboard with an on-demand Three.js 3D story renderer using the original school geometry, supplied GLB rigs, four Enda/four Philippa instances, authored idle/dialogue clips, baby handover, staircase reaction, fade and skip. The story is a non-graphic fan interpretation. Exact staging is computed from real floor/collision data; browser rendering and character orientation have not yet been playtested. The renderer requires network access to the pinned Three.js 0.160.1 CDN. It first attempts `/story-assets.zip`; when absent, it accepts the verified original archive locally without sending it anywhere. The five GLBs have not been committed to GitHub. The archive must be installed as `public/story-assets.zip` for normal public playback without file selection. Added a vector hammer-shaped tag icon and a student escape-camera sequence for Nun mode. Existing prayer-only final scene retained. Do not promote to main until the archive is installed and device tests pass.
+
+## Revision 5 — individual model upload
+
+The story loader now checks the five original GLBs in `public/` individually (rod.glb, enda.glb, phillipa.glb, baby_fully_rigged.glb, young_evilnun.glb), verifying each original SHA-256 and length. If unavailable, it falls back to the existing ZIP and local-file picker. The original model bytes have not changed. Actual cinematic playtesting and deployment remain outstanding.

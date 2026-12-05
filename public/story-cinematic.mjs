@@ -117,10 +117,16 @@ export async function showStory(ctx){
  try{
   message.textContent='Loading story assets…';
   let pack;
-  try{const response=await fetch('/story-assets.zip',{cache:'force-cache'});if(!response.ok)throw Error('Archive not hosted');pack=await readStoryPack(await response.arrayBuffer());}
-  catch(error){
+  try {
+   pack={};
+   for(const name of packNames){const response=await fetch('/'+name,{cache:'no-cache'});if(!response.ok)throw Error('Model missing: '+name);const bytes=await response.arrayBuffer();await verify(name,bytes);pack[name]=bytes;}
+  }catch(individualError){
+   pack=null;
+   try{const response=await fetch('/story-assets.zip',{cache:'no-cache'});if(!response.ok)throw Error('Archive not hosted');pack=await readStoryPack(await response.arrayBuffer());}catch(archiveError){console.warn('Hosted story assets unavailable',individualError,archiveError);}
+  }
+  if(!pack){
    if(closed)return;
-   message.textContent='Story model archive is not installed on the server.\nSelect the original Build 38 story-assets ZIP to play locally.';
+   message.textContent='Story models are not installed on the server.\nSelect the original Build 38 story-assets ZIP to play locally.';
    const input=document.createElement('input');input.type='file';input.accept='.zip,application/zip';input.style.cssText='margin:18px auto;max-width:85vw;touch-action:auto';message.append(input);
    const file=await new Promise(resolve=>{pendingChoose=resolve;input.onchange=()=>resolve(input.files?.[0]||null);});pendingChoose=null;
    if(!file||closed){close();return;}
