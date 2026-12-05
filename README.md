@@ -35,6 +35,13 @@ A playable first-person 3D school-horror fan project for web browsers. Explore t
 
 - Build 16 uses the original level3 Ritual Room markers for the ending and fire audio, separate from the Skeleton Room puzzle. The upstairs hole uses the original collider footprint and the Nun cannot traverse it. The Nun begins with a collision-checked kitchen patrol.
 
+## Recent updates — Build 36.3
+
+- Mobile fullscreen/landscape entry where supported, opening fan-project disclaimer, main menu credits and settings access.
+- Menu-only click sound and confirmed item pickup sound, using the supplied audio without re-encoding.
+- Maximum 10 concurrent online rooms, two players per room; capacity and service quota notices, reconnect handling and expired-room cleanup.
+- Optional solo bot friend (beta); expanded credits and rights information.
+
 ## Controls
 
 - Desktop: WASD or arrow keys to move; drag to look; E to interact, Q to drop, C to crouch.
@@ -61,3 +68,41 @@ The live project uses Cloudflare Workers, a Durable Object and static assets.
 4. Open the Worker URL to play or test multiplayer.
 
 The launcher is `public/index.html`, the 3D client is `public/school.html`, and the multiplayer adapter is `public/multiplayer-adapter.js`. The Worker configuration is in `wrangler.toml`. Keep the school and supplemental asset packs in the public directory; the original-quality recordings and inspection animation can be loaded directly from `nun-inspection-update.zip` (previous packs remain fallbacks). The new crawling animations are generated locally from the existing player model; no additional animation archive is required.
+
+## Full credits and rights information
+
+### About this project
+
+The Nun Multiplayer is an unofficial, non-commercial fan project inspired by The Nun / Evil Nun. It adapts the original school and selected game assets for a custom browser-based implementation, with solo play and two-player cooperative multiplayer. It is free to play. It is not an official release, sequel or multiplayer edition from Keplerians.
+
+### Original game and creative foundation
+
+Keplerians and the original development team are credited for The Nun / Evil Nun, its original concept, characters, school environment, visual identity, gameplay, animations, music and sound design. These contributions are distinct from the fangame's own programming. Individual original production credits have not been fully established; no names have been invented.
+
+### Fangame development
+
+Brother Alex — project creator and director: creative direction, feature requests, asset selection, interface feedback, gameplay testing and bug reports. ChatGPT (OpenAI) — AI-assisted programming, browser implementation, multiplayer logic, debugging and documentation. This acknowledgement is not a sponsorship, partnership or endorsement by OpenAI.
+
+### Third-party model contributors
+
+The Nun | Nun — wub; Ancient key — purpura98; evil nun 2 key — dallas.wilkerson; evil_nun_1_map is8 — yaroslavchernogalow12. These four attributions use supplied CC BY 4.0 information. Models may have been adapted for browser rendering. The source licences and any underlying rights in characters and original game content have not all been independently verified.
+
+### Audio, artwork and typography
+
+Original game recordings, music, sound effects, character models, textures, animations, interface references and fonts remain subject to their respective rights. Menu click and item pickup recordings were supplied to the project; their source licences have not been independently verified. Where an individual asset creator is unknown, we acknowledge that gap rather than assign a false credit.
+
+### Technology and community
+
+Custom browser-based 3D client using JavaScript, HTML and CSS; Cloudflare Workers and Durable Objects for online rooms; GitHub for source management. Thank you to everyone who has tested the game, reported bugs or offered feedback. These service acknowledgements do not imply endorsement.
+
+### To the Keplerians Team
+
+If you are reading this, thank you for creating the game that inspired this project. The original game and its atmosphere are the reason this fangame exists. Our intention is to celebrate your work and explore cooperative gameplay, not to claim your creations as our own or to impersonate your studio. We encourage players to support your official games. We want to be transparent about the use of original assets and respectful of your rights. If you have questions, corrections, concerns or licensing requirements, we welcome communication through the project repository or Brother Alex channel. We will consider your concerns in good faith and take appropriate action, including removing or replacing material if necessary. We do not claim that you have approved or endorsed this project. Thank you for your time and for inspiring this work.
+
+### Rights and licensing
+
+Original and third-party intellectual property remains with its respective rights holders. No affiliation, sponsorship or endorsement by Keplerians is claimed. Attribution, free access and good intentions do not themselves grant permission to use or redistribute protected assets. Permission for all original assets, audio and fonts has not been verified. No blanket licence is asserted for the repository or its bundled assets. This notice does not override applicable law.
+
+Model sources: [evil nun 2 key](https://skfb.ly/oFCxK), [evil_nun_1_map is8](https://skfb.ly/oXq6C), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
+
+Contact: [project repository](https://github.com/raishantikb-lang/The-Nun-Multiplayer) or [Brother Alex channel](https://www.youtube.com/@brother-alex).
