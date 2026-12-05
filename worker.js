@@ -3,7 +3,7 @@ import {chooseMarkers} from "./game/original-spawns.mjs";
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
-    if(url.pathname==="/api/version")return Response.json({protocol:3,build:"ritual-23"},{headers:{"Access-Control-Allow-Origin":"*","Cache-Control":"no-store"}});
+    if(url.pathname==="/api/version")return Response.json({protocol:3,build:"ritual-24"},{headers:{"Access-Control-Allow-Origin":"*","Cache-Control":"no-store"}});
     if(url.pathname.startsWith("/api/")&&request.method==="OPTIONS")return new Response(null,{status:204,headers:{"Access-Control-Allow-Origin":"*","Access-Control-Allow-Methods":"GET, POST, OPTIONS","Access-Control-Allow-Headers":"Content-Type"}});
     if (url.pathname.startsWith("/api/") || url.pathname === "/ws") {
       const id = env.LOBBY.idFromName("global-lobby");
@@ -131,7 +131,7 @@ export class Lobby {
       if(this.hostId(info.roomId)!==info.playerId)return;
       const p=data.p;
       if(!Array.isArray(p)||p.length!==3||!p.every(v=>typeof v==="number"&&Number.isFinite(v)&&Math.abs(v)<500)||!Number.isFinite(data.yaw)||!["walking","idle","chasing","searching","inspecting","praying","starting-pray","attacking"].includes(data.mode))return;
-      this.broadcast(info.roomId,{type:"nun-pose",day:Number.isInteger(data.day)?Math.max(1,Math.min(5,data.day)):null,p,yaw:data.yaw,mode:data.mode,navStill:!!data.navStill,chaseTarget:typeof data.chaseTarget==="string"&&this.players(info.roomId).some(p=>p.playerId===data.chaseTarget)?data.chaseTarget:null,crawl:!!data.crawl,investigateFast:!!data.investigateFast,idleClip:['idle1','idle2','idle3'].includes(data.idleClip)?data.idleClip:'idle1',headLook:Math.max(-1.05,Math.min(1.05,Number(data.headLook)||0)),attackTarget:typeof data.attackTarget==="string"?data.attackTarget.slice(0,32):null,vocal:['hum','hum2','hum3','noiseVoice','speech1','speech2','speech3','speech4'].includes(data.vocal)?data.vocal:null,vocalSeq:Math.max(0,Number(data.vocalSeq)||0),vocalRemaining:Math.max(0,Math.min(30,Number(data.vocalRemaining)||0)),prayerRemaining:Math.max(0,Math.min(30,Number(data.prayerRemaining)||0)),inspectRemaining:Math.max(0,Math.min(10,Number(data.inspectRemaining)||0)),attackDuration:Math.max(0,Math.min(10,Number(data.attackDuration)||0))},ws);return;
+      this.broadcast(info.roomId,{type:"nun-pose",day:Number.isInteger(data.day)?Math.max(1,Math.min(5,data.day)):null,p,yaw:data.yaw,mode:data.mode,navStill:!!data.navStill,chaseTarget:typeof data.chaseTarget==="string"&&this.players(info.roomId).some(p=>p.playerId===data.chaseTarget)?data.chaseTarget:null,crawl:!!data.crawl,investigateFast:!!data.investigateFast,idleClip:['idle1','idle2','idle3'].includes(data.idleClip)?data.idleClip:'idle1',headLook:Math.max(-1.05,Math.min(1.05,Number(data.headLook)||0)),attackTarget:typeof data.attackTarget==="string"?data.attackTarget.slice(0,32):null,vocal:['hum','hum2','hum3','noiseVoice','speech1','speech2','speech3','speech4'].includes(data.vocal)?data.vocal:null,vocalSeq:Math.max(0,Number(data.vocalSeq)||0),vocalRemaining:Math.max(0,Math.min(30,Number(data.vocalRemaining)||0)),prayerRemaining:Math.max(0,Math.min(40,Number(data.prayerRemaining)||0)),prayerElapsed:Math.max(0,Math.min(40,Number(data.prayerElapsed)||0)),inspectRemaining:Math.max(0,Math.min(10,Number(data.inspectRemaining)||0)),attackDuration:Math.max(0,Math.min(10,Number(data.attackDuration)||0))},ws);return;
     }
     if(data.type==="puzzle-sync" || data.type==="puzzle-action") {
       const room=await this.state.storage.get("room:"+info.roomId);
@@ -219,6 +219,6 @@ export class Lobby {
   }
 }
 
-// Deployment retry: Build 23 (no runtime changes).
+// Deployment retry: Build 24 (no runtime changes).
 
-// Build 23 clean release
+// Build 24 clean release
