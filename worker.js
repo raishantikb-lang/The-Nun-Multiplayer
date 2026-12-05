@@ -155,14 +155,12 @@ export class Lobby {
     }
     if(data.type==="room-settings"){const room=await this.state.storage.get("room:"+info.roomId);if(room&&!room.started&&this.hostId(info.roomId)===info.playerId&&["ghost","easy","normal","hard","extreme"].includes(data.difficulty)){room.difficulty=data.difficulty;await this.state.storage.put("room:"+info.roomId,room);this.broadcast(info.roomId,{type:"presence",players:this.players(info.roomId),hostId:info.playerId,difficulty:room.difficulty,bot:!!room.bot});}return;}
     if (data.type === "start") {
-      if (this.hostId(info.roomId) === info.playerId) {
-        this.state.storage.get("room:" + info.roomId).then(room => {
-          if (!room || room.started || this.players(info.roomId).length<2) return;
-          room.started = true;
-          return this.state.storage.put("room:" + info.roomId, room).then(() => {
-            this.broadcast(info.roomId, { type: "game-started", automatic: false });
-          });
-        });
+      if (this.hostId(info.roomId) === info.playerId && this.players(info.roomId).length>=2) {
+        const room=await this.state.storage.get("room:"+info.roomId);
+        if(room&&!room.started&&this.players(info.roomId).length>=2){
+          room.started=true;await this.state.storage.put("room:"+info.roomId,room);
+          this.broadcast(info.roomId,{type:"game-started",automatic:false});
+        }
       }
     } else if (data.type === "state") {
       // Keep legacy 2D coordinates working while also relaying 3D character transforms.
