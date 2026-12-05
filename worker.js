@@ -6,7 +6,7 @@ const quotaResponse=()=>Response.json({code:"DAILY_QUOTA",error:"Server Limit Re
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
-    if(url.pathname==="/api/version")return Response.json({protocol:3,build:"ritual-36.3",revision:4},{headers:{"Access-Control-Allow-Origin":"*","Cache-Control":"no-store"}});
+    if(url.pathname==="/api/version")return Response.json({protocol:3,build:"ritual-37",revision:1},{headers:{"Access-Control-Allow-Origin":"*","Cache-Control":"no-store"}});
     if(url.pathname.startsWith("/api/")&&request.method==="OPTIONS")return new Response(null,{status:204,headers:{"Access-Control-Allow-Origin":"*","Access-Control-Allow-Methods":"GET, POST, OPTIONS","Access-Control-Allow-Headers":"Content-Type"}});
     if (url.pathname.startsWith("/api/") || url.pathname === "/ws") {
       const id = env.LOBBY.idFromName("global-lobby");
@@ -251,8 +251,8 @@ export class Lobby {
   }
 }
 
-// Deployment retry: Build 36.3 (no runtime changes).
+// Deployment retry: Build 37 (no runtime changes).
 
-// Build 36.3 clean release
+// Build 37 clean release
 
-// Build 36.3 deployment retry: expanded support contact and refreshed client assets.
+// Build 37 deployment retry: expanded support contact and refreshed client assets.
