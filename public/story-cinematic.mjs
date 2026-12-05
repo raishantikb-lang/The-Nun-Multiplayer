@@ -99,56 +99,100 @@ function createActor(model,height,scene){
  },place(p,t){group.position.set(...p);group.rotation.y=t;},hide(){group.visible=false;},show(){group.visible=true;}};
  scene.add(group);return actor;
 }
-async function readModels(pack){
- const loader=new GLTFLoader();const models={};
- // Decode sequentially to reduce peak memory on mobile.
- for(const name of packNames)models[name]=await loader.parseAsync(pack[name],'');
+function deadline(promise,ms,label){
+ let timer;return Promise.race([promise,new Promise((_,reject)=>{timer=setTimeout(()=>reject(Error(label+' timed out')),ms);})]).finally(()=>clearTimeout(timer));
+}
+async function readModels(pack,progress,cancelled){
+ const loader=new GLTFLoader(),models={};
+ for(let i=0;i<packNames.length;i++){
+  if(cancelled())throw Error('Loading cancelled');
+  const name=packNames[i];progress('Preparing character '+(i+1)+' / '+packNames.length+' — '+name);
+  await new Promise(r=>setTimeout(r,0));
+  models[name]=await deadline(loader.parseAsync(pack[name],location.origin+'/'),30000,name+' decoding');
+  delete pack[name];
+ }
  return models;
 }
+const storyLines=[
+ ['The Betrayal','The sisters gather near the laundry.'],
+ ['Sister Enda','The baby isn’t safe here.'],
+ ['Sister Philippa','Yes, we should give the baby to the ice cream man.'],
+ ['Madeline','Madeline hears the conversation.'],
+ ['After Some Time','The baby is handed over to the ice cream man.'],
+ ['Madeline','Madeline witnesses the handover.'],
+ ['The End','The school fell silent. Nothing would be the same again.']
+];
+
 export async function showStory(ctx){
  const layer=document.createElement('div');layer.style.cssText='position:fixed;inset:0;z-index:10050;background:#000;color:white;font-family:Original,Arial,sans-serif;overflow:hidden;touch-action:none;';
  const message=document.createElement('div');message.style.cssText='position:absolute;inset:0;display:grid;place-content:center;text-align:center;padding:24px;z-index:4;white-space:pre-line;font:clamp(14px,3.5vh,22px) system-ui,sans-serif';
- const caption=document.createElement('div');caption.style.cssText='position:absolute;bottom:6vh;left:8%;right:8%;z-index:3;text-align:center;font:clamp(17px,4.2vh,29px) Original,Arial,sans-serif;text-shadow:0 2px 5px black,0 0 8px black;pointer-events:none';
+ const caption=document.createElement('div');caption.style.cssText='position:absolute;bottom:6vh;left:8%;right:8%;z-index:3;text-align:center;font:clamp(16px,4.2vh,27px) system-ui,sans-serif;line-height:1.35;white-space:pre-line;text-shadow:0 2px 5px black,0 0 8px black;pointer-events:none';
  const fade=document.createElement('div');fade.style.cssText='position:absolute;inset:0;z-index:2;background:#000;opacity:1;pointer-events:none';
- const skip=document.createElement('button');skip.textContent='Skip';skip.style.cssText='position:absolute;right:3vw;top:3vh;z-index:5;border-radius:5px;padding:10px 20px;background:#171717b0';
- layer.append(fade,caption,message,skip);document.body.append(layer);
- let closed=false,renderer=null,scene=null,frame=0,actors=[],resources=[],pendingChoose=null;
- function close(){if(closed)return;closed=true;cancelAnimationFrame(frame);pendingChoose?.(null);for(const a of actors){a.mixer.stopAllAction();a.mixer.uncacheRoot(a.source);}const disposed=new Set();scene?.traverse(o=>{if(o.geometry&&!disposed.has(o.geometry)){disposed.add(o.geometry);o.geometry.dispose();}for(const m of Array.isArray(o.material)?o.material:[o.material])if(m&&!disposed.has(m)){disposed.add(m);for(const v of Object.values(m))if(v?.isTexture&&!disposed.has(v)){disposed.add(v);v.dispose();}m.dispose();}});for(const x of resources)if(!disposed.has(x))x.dispose?.();renderer?.dispose();renderer?.forceContextLoss();layer.remove();ctx.onClose?.();}
- skip.onclick=close;
+ const skip=document.createElement('button');skip.textContent='Skip loading';skip.style.cssText='position:absolute;right:3vw;top:3vh;z-index:5;border-radius:5px;padding:10px 20px;background:#171717b0';
+ const back=document.createElement('button');back.textContent='Back to menu';back.style.cssText='position:absolute;left:3vw;top:3vh;z-index:5;border-radius:5px;padding:10px 16px;background:#171717b0';layer.append(fade,caption,message,skip,back);document.body.append(layer);
+ let closed=false,abandoned=false,renderer=null,scene=null,frame=0,actors=[],resources=[],pendingChoose=null,activeFetch=null;
+ function close(){if(closed)return;closed=true;abandoned=true;activeFetch?.abort();cancelAnimationFrame(frame);pendingChoose?.(null);for(const a of actors){a.mixer.stopAllAction();a.mixer.uncacheRoot(a.source);}const disposed=new Set();scene?.traverse(o=>{if(o.geometry&&!disposed.has(o.geometry)){disposed.add(o.geometry);o.geometry.dispose();}for(const m of Array.isArray(o.material)?o.material:[o.material])if(m&&!disposed.has(m)){disposed.add(m);for(const v of Object.values(m))if(v?.isTexture&&!disposed.has(v)){disposed.add(v);v.dispose();}m.dispose();}});for(const x of resources)if(!disposed.has(x))x.dispose?.();renderer?.dispose();renderer?.forceContextLoss();layer.remove();ctx.onClose?.();}
+ back.onclick=close;
+ function fallback(reason){
+  if(closed||abandoned)return;
+  abandoned=true;activeFetch?.abort();pendingChoose?.(null);cancelAnimationFrame(frame);
+  renderer?.domElement&&(renderer.domElement.style.display='none');
+  fade.style.opacity='1';message.style.display='grid';caption.textContent='';let n=0;
+  function next(){
+   if(closed)return;
+   if(n>=storyLines.length){message.textContent='Story complete.';skip.textContent='Back to menu';skip.onclick=close;return;}
+   const [speaker,line]=storyLines[n];message.textContent=(n===0?(reason?'3D unavailable: '+reason+'\n\n':'Subtitle-only story\n\n'):'')+speaker+'\n\n'+line;
+   skip.textContent='Next scene';n++;
+  }
+  skip.onclick=next;next();
+ }
+ skip.onclick=()=>fallback('');
+ async function getModel(path,asText){
+  const ctrl=new AbortController();activeFetch=ctrl;
+  const timer=setTimeout(()=>ctrl.abort(),18000);
+  try{
+   const response=await fetch(path,{cache:'no-cache',signal:ctrl.signal});
+   if(!response.ok)throw Error(path+' HTTP '+response.status);
+   return asText?await response.text():await response.arrayBuffer();
+  }finally{clearTimeout(timer);if(activeFetch===ctrl)activeFetch=null;}
+ }
  try{
   message.textContent='Loading story assets…';
-  let pack;
-  try {
-   pack={};
-   for(const name of packNames){
+  let pack={};
+  try{
+   for(let i=0;i<packNames.length;i++){
+    if(abandoned||closed)return;
+    const name=packNames[i],txtName=name.replace(/\.glb$/,'.txt');
+    message.textContent='Loading character '+(i+1)+' / '+packNames.length+' — '+txtName;
     let bytes;
-    try{const response=await fetch('/'+name,{cache:'no-cache'});if(!response.ok)throw Error('Model missing: '+name);bytes=await response.arrayBuffer();await verify(name,bytes);}
-    catch(binaryError){
-     const txtName=name.replace(/\.glb$/,'.txt'),response=await fetch('/'+txtName,{cache:'no-cache'});
-     if(!response.ok)throw Error('Model missing: '+name+' or '+txtName);
-     const encoded=(await response.text()).replace(/\s+/g,'');
+    try{
+     const encoded=(await getModel('/'+txtName,true)).replace(/\s+/g,'');
+     if(abandoned||closed)return;
      if(encoded.length!==Math.ceil(manifest[name][0]/3)*4)throw Error('Unexpected text length: '+txtName);
-     const decoded=atob(encoded),out=new Uint8Array(decoded.length);
-     for(let i=0;i<decoded.length;i++)out[i]=decoded.charCodeAt(i);
+     const out=new Uint8Array(manifest[name][0]);let pos=0;
+     for(let j=0;j<encoded.length;j+=32768){const chunk=atob(encoded.slice(j,j+32768));for(let k=0;k<chunk.length;k++)out[pos++]=chunk.charCodeAt(k);}
      bytes=out.buffer;await verify(name,bytes);
+    }catch(textError){
+     if(abandoned||closed)return;
+     message.textContent='Trying binary model '+(i+1)+' / '+packNames.length+' — '+name;
+     bytes=await getModel('/'+name,false);await verify(name,bytes);
     }
     pack[name]=bytes;
    }
   }catch(individualError){
-   pack=null;
-   try{const response=await fetch('/story-assets.zip',{cache:'no-cache'});if(!response.ok)throw Error('Archive not hosted');pack=await readStoryPack(await response.arrayBuffer());}catch(archiveError){console.warn('Hosted story assets unavailable',individualError,archiveError);}
+   if(abandoned||closed)return;
+   console.warn('Individual story model failed',individualError);
+   message.textContent='Checking backup story archive…';
+   try{pack=await readStoryPack(await getModel('/story-assets.zip',false));}
+   catch(archiveError){throw Error('Model download failed: '+(individualError.message||individualError));}
   }
-  if(!pack){
-   if(closed)return;
-   message.textContent='Story models are not installed on the server.\nSelect the original Build 38 story-assets ZIP to play locally.';
-   const input=document.createElement('input');input.type='file';input.accept='.zip,application/zip';input.style.cssText='margin:18px auto;max-width:85vw;touch-action:auto';message.append(input);
-   const file=await new Promise(resolve=>{pendingChoose=resolve;input.onchange=()=>resolve(input.files?.[0]||null);});pendingChoose=null;
-   if(!file||closed){close();return;}
-   message.textContent='Checking model archive…';pack=await readStoryPack(await file.arrayBuffer());
-  }
-  if(closed)return;
-  message.textContent='Preparing animated characters…';const models=await readModels(pack);pack=null;
-  if(closed)return;const layout=stageLayout(ctx);
+  if(closed||abandoned)return;
+  const models=await readModels(pack,t=>message.textContent=t,()=>closed||abandoned);pack=null;
+  if(closed||abandoned)return;
+  message.textContent='Preparing school scenes…';
+  await new Promise(r=>setTimeout(r,0));
+  if(closed||abandoned)return;
+  const layout=stageLayout(ctx);
   renderer=new THREE.WebGLRenderer({antialias:false,alpha:false,powerPreference:'high-performance'});renderer.setPixelRatio(Math.min(devicePixelRatio,1.25));renderer.setSize(innerWidth,innerHeight,false);renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.setClearColor(0x141515);renderer.domElement.style.cssText='position:absolute;inset:0;width:100%;height:100%;z-index:1';
   layer.insertBefore(renderer.domElement,fade);
   scene=new THREE.Scene();scene.background=new THREE.Color(0x131313);scene.add(new THREE.HemisphereLight(0xe6e8e5,0x51443f,1.8));const fill=new THREE.DirectionalLight(0xffe2bf,1.4);fill.position.set(-12,20,20);scene.add(fill);
@@ -187,16 +231,16 @@ export async function showStory(ctx){
   function showHandover(){
    sisters.forEach(a=>a.hide());sisters[1].show();sisters[1].place(giver,face(giver,receiver));sisters[1].play('idle_basket');rod.show();rod.place(receiver,face(receiver,giver));rod.play('idle_look');baby.show();baby.group.rotation.z=Math.PI*.42;madeline.place(layout.witness,face(layout.witness,middle));madeline.play('IdleNormal');for(const q of shutters)q.obj.position.y=q.y+2.75;
   }
-  message.style.display='none';skip.textContent='Skip story';fade.style.opacity='1';
+  message.style.display='none';skip.textContent='Skip scene';fade.style.opacity='1';skip.onclick=()=>{const t=(performance.now()-start)/1000;const next=[2,6,10,14,17,19.5,25,28.5,31].find(x=>x>t+.15);if(next===undefined||next===31){close();return;}if(t<17&&next>=19.5){setShot(5,shots.handover);showHandover();}start=performance.now()-next*1000;};
   function tick(now){
    if(closed)return;
    const t=(now-start)/1000,dt=clamp((now-previous)/1000,0,.05);previous=now;
-   if(t>=31){close();return;}
+   if(t>=31){fade.style.opacity='1';caption.textContent='Story complete';caption.style.bottom='45%';skip.textContent='Back to menu';skip.onclick=close;return;}
    let alpha=0,text='';
    if(t<2){setShot(0,shots.group);alpha=1;text='The Betrayal — unofficial fan story';}
    else if(t<6){setShot(1,shots.group);alpha=1-smooth((t-2)/.8);}
-   else if(t<10){setShot(2,shots.enda);sisters[0].play('SpeakingJoseph');text='Sister Enda: The baby isn’t safe here.';}
-   else if(t<14){setShot(3,shots.philippa);sisters[0].play('IdleNormal');sisters[1].play('idle2');text='Sister Philippa: Yes, we should give the baby to the ice cream man.';}
+   else if(t<10){setShot(2,shots.enda);sisters[0].play('SpeakingJoseph');text='Sister Enda:\nThe baby isn’t safe here.';}
+   else if(t<14){setShot(3,shots.philippa);sisters[0].play('IdleNormal');sisters[1].play('idle2');text='Sister Philippa:\nYes, we should give the baby to the ice cream man.';}
    else if(t<17){setShot(4,shots.stairs);text='Madeline hears the conversation.';alpha=smooth((t-16.4)/.6);}
    else if(t<19.5){if(sceneIndex!==5){setShot(5,shots.handover);showHandover();}alpha=1;text='After Some Time';}
    else if(t<25){setShot(6,shots.handover);const a=elevated(giver,1.02),b=elevated(receiver,1.08);baby.group.position.set(...lerp(lerp(a,b,.23),lerp(a,b,.78),smooth((t-21)/2.1)));baby.group.rotation.y=face(giver,receiver);alpha=1-smooth((t-19.5)/.7);}
@@ -210,5 +254,5 @@ export async function showStory(ctx){
    renderer.render(scene,camera);frame=requestAnimationFrame(tick);
   }
   frame=requestAnimationFrame(tick);
- }catch(error){if(!closed){message.style.display='grid';message.textContent='Story could not start.\n'+(error?.message||String(error))+'\nReturn to the menu and try again.';skip.textContent='Back';console.warn('Story load:',error);}}
+ }catch(error){if(!closed&&!abandoned){console.warn('Story load:',error);fallback(error?.message||String(error));}}
 }
