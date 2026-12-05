@@ -106,3 +106,9 @@ Original and third-party intellectual property remains with its respective right
 Model sources: [evil nun 2 key](https://skfb.ly/oFCxK), [evil_nun_1_map is8](https://skfb.ly/oXq6C), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
 
 Contact: [project repository](https://github.com/raishantikb-lang/The-Nun-Multiplayer) or [Brother Alex channel](https://www.youtube.com/@brother-alex).
+
+### Project Support & Rights Holder Contact
+
+For bug reports, technical support, feedback, attribution corrections and intellectual property concerns, contact the project maintainer. Please do not send passwords, private account details or other sensitive information. This is a fangame support address, not official Keplerians support.
+
+Email: [testrai032@gmail.com](mailto:testrai032@gmail.com)

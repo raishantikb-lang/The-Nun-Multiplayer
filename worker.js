@@ -254,3 +254,5 @@ export class Lobby {
 // Deployment retry: Build 36.3 (no runtime changes).
 
 // Build 36.3 clean release
+
+// Build 36.3 deployment retry: expanded support contact and refreshed client assets.
