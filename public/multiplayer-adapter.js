@@ -268,12 +268,13 @@ const nunAnimMenu=document.createElement('div');nunAnimMenu.id='nunAnimationMenu
 const nunAnimChoices=[['attack','Hit'],['look_around','Look around'],['idle1','Idle 1'],['idle2','Idle 2'],['idle3','Idle 3'],['start_pray','Begin prayer'],['idle_pray','Prayer pose']];
 const nunAnimButtons=new Map();for(const [clip,label] of nunAnimChoices){const button=document.createElement('button');button.textContent=label;button.style.cssText='border-radius:4px;padding:4px 9px;text-align:left;font:clamp(10px,2.8vh,15px) system-ui;min-height:24px;';button.onclick=()=>clip==='attack'?soloNunTag():startManualNun(clip);nunAnimMenu.append(button);nunAnimButtons.set(clip,button);}
 function updateNunAnimMenu(){
- const show=soloNunMode&&playing&&!finished&&!dayChange&&!paused;
+ const show=soloNunMode&&playing&&!finished&&!dayChange&&!paused&&!forcedPrayer;
  nunAnimMenu.style.display=show?'flex':'none';
  if(show)for(const [clip,b] of nunAnimButtons){b.disabled=!nunFrames?.[clip];const active=manualNunAnimation?.clip===clip;b.style.background=active?'#666':'#191919aa';b.setAttribute('aria-pressed',String(active));}
 }
 function cancelManualNun(){if(manualNunAnimation?.cue){manualNunAnimation.cue.pause();}manualNunAnimation=null;soloNunPauseUntil=0;if(nun){nun.idleClip='idle1';nun.mode='idle';nun.inspectUntil=0;}lastClip='';}
 function startManualNun(clip,tag=false){
+ if(forcedPrayer)return;
  if(!playing||paused||finished||dayChange||!nunFrames?.[clip])return;
  if(manualNunAnimation?.clip===clip){cancelManualNun();return;}
  if(nun.mode==='praying'&&!manualNunAnimation)return;
@@ -289,11 +290,37 @@ function startManualNun(clip,tag=false){
  else if(clip==='idle_pray')nun.mode='praying';
  else nun.mode='idle';
 }
+let forcedPrayer=null,forcedPrayerDone=false;
+function forcedPrayerUI(active){
+ for(const id of ['stick','actions','nunAnimationMenu']){const e=$(id);if(e)e.style.visibility=active?'hidden':'';}
+}
+function tickForcedPrayer(dt){
+ if(state.pieces.length<3){forcedPrayerDone=false;forcedPrayer=null;forcedPrayerUI(false);return false;}
+ if(!forcedPrayer&&!forcedPrayerDone){cancelManualNun();forcedPrayer={phase:'walk',goal:safeSpawn(skeletonPrayer),day:state.day};resetNavigationRecovery();clearNavJob();navPath=[];navGoal=null;}
+ if(!forcedPrayer)return false;
+ const f=forcedPrayer,now=performance.now();
+ forcedPrayerUI(true);joy=[0,0];keys={};lookId=null;soloNunPauseUntil=now+500;
+ if(f.phase==='walk'){
+  nun.mode='walking';navGoal=f.goal;
+  if(hd(nun.p,f.goal)<.85&&Math.abs(nun.p[1]-f.goal[1])<.6){
+   f.phase='intro';f.until=now+1000*(nunFrames.start_pray?.duration||3.6);nun.yaw=Math.PI/2;nun.mode='starting-pray';nun.prayerStart=now;nun.prayerEnd=f.until+30000;lastClip='';
+  }else{
+   advanceNavigation();
+   const q=navPath[0];if(q){const dx=q[0]-nun.p[0],dz=q[2]-nun.p[2],d=Math.hypot(dx,dz);if(d<.08)navPath.shift();else{const step=Math.min(d,dt*2.0);nun.yaw=Math.atan2(dx,dz);for(const b of passagePortals){if(!movableOpen(b.g)&&Math.abs(b.lo[1]-nun.p[1])<.65&&Math.hypot((b.lo[0]+b.hi[0])*.5-nun.p[0],(b.lo[2]+b.hi[2])*.5-nun.p[2])<1.05){state.doors[b.g]=true;if(online)action('door',{group:b.g,open:true},false);}}const next=moveTo(nun.p,dx/d*step,dz/d*step,1.42,true);if(hd(next,nun.p)<.0001){recoverNavigation(q);}else nun.p=next;}}
+   else if(navNoRouteAt&&clock-navNoRouteAt>1.5){recoverNavigation(f.goal);navNoRouteAt=0;}
+  }
+ }else if(f.phase==='intro'&&now>=f.until){f.phase='pray';f.until=now+30000;nun.mode='praying';nun.prayerEnd=f.until;lastClip='';}
+ else if(f.phase==='pray'&&now>=f.until){forcedPrayer=null;forcedPrayerDone=true;forcedPrayerUI(false);soloNunPauseUntil=0;nun.mode='idle';stopFinalPrayer();return false;}
+ player=nun.p.slice();yaw=nun.yaw;
+ if(online){if(nun.mode!==lastMode||nun.mode==='praying'&&clock-lastPrayer>.7){lastMode=nun.mode;lastPrayer=clock;action('nun-state',{state:nun.mode==='starting-pray'?'idle':nun.mode},false);}}else botTick(dt);
+ return true;
+}
 function soloNunTick(dt){
  if(!playing||finished||paused||dayChange)return;
  nun.p=player.slice();nun.yaw=yaw;nun.navStill=false;nun.crawl=false;nun.chaseTarget=null;
- if(soloPrayerDay!==state.day){cancelManualNun();soloPrayerDay=state.day;soloPrayerRetry=0;soloTagAt=-Infinity;}
+ if(soloPrayerDay!==state.day){forcedPrayer=null;forcedPrayerUI(false);cancelManualNun();soloPrayerDay=state.day;soloPrayerRetry=0;soloTagAt=-Infinity;}
  const now=performance.now();
+ if(tickForcedPrayer(dt))return;
  if(manualNunAnimation){
   const m=manualNunAnimation;if(clock<m.end){soloNunPauseUntil=now+Math.max(100,(m.end-clock)*1000);nun.mode=m.clip==='attack'?'attacking':m.clip==='look_around'?'inspecting':m.clip==='start_pray'?'starting-pray':m.clip==='idle_pray'?'praying':'idle';nun.idleClip=m.clip;if(m.clip==='look_around')nun.inspectUntil=m.end;return;}
   // The selected clip must complete before any round transition.
@@ -301,13 +328,12 @@ function soloNunTick(dt){
   if(valid){if(online){action('nun-tag',{},false);return;}if(botHeld)botDrop();notify('Student tagged',1);if(state.day>=5){startGameOver();return;}showDay(state.day+1);return;}
  }
  if(nun.mode==='praying'&&now>=nun.prayerEnd){nun.mode='idle';soloNunPauseUntil=0;stopFinalPrayer();}
- if(nun.mode!=='praying'&&state.pieces.length===3&&state.items.safeKey==='waist'&&now>=soloPrayerRetry){
-   nun.mode='praying';nun.prayerStart=now;nun.prayerEnd=now+30000;soloNunPauseUntil=nun.prayerEnd;soloPrayerRetry=now+45000;
- }
+
  if(nun.mode!=='praying')nun.mode=moveActive?(soloNunRun?'chasing':'walking'):'idle';
  if(online){if(peer&&nun.mode==="chasing"&&canSeePlayer(peer.p,peer.animation==="crouch",peer.animation?.startsWith("hide:")?peer.animation.slice(5):null))nun.chaseTarget=peer.playerId;const mode=nun.mode;if(mode!==lastMode||mode==="praying"&&clock-lastPrayer>.7){lastMode=mode;lastPrayer=clock;action("nun-state",{state:mode},false);}}else botTick(dt);
 }
 function soloNunTag(){
+ if(forcedPrayer)return;
  if(!playing||paused||finished||dayChange||(nun.mode==='praying'&&!manualNunAnimation))return;
  if(manualNunAnimation?.clip==='attack'){cancelManualNun();return;}
  const target=online?peer:bot;let tagged=false;
@@ -319,6 +345,7 @@ function soloNunTag(){
 }
 const oldRenderNunMenu=render;render=function(){updateNunAnimMenu();return oldRenderNunMenu();};
 function soloNunDoor(){
+ if(forcedPrayer)return;
  if(!playing||paused||finished||dayChange)return;
  const t=findTarget();if(!t||!isPassageDoor(t.g))return;
  if(online){action('door',{group:t.g},false);return;}state.doors[t.g]=!state.doors[t.g];sound(doorSoundId(t.g,state.doors[t.g]),false,groups[t.g]?.p);
