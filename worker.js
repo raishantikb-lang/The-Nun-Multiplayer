@@ -6,7 +6,7 @@ const quotaResponse=()=>Response.json({code:"DAILY_QUOTA",error:"Server Limit Re
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
-    if(url.pathname==="/api/version")return Response.json({protocol:3,build:"ritual-38",revision:7},{headers:{"Access-Control-Allow-Origin":"*","Cache-Control":"no-store"}});
+    if(url.pathname==="/api/version")return Response.json({protocol:3,build:"ritual-38",revision:8},{headers:{"Access-Control-Allow-Origin":"*","Cache-Control":"no-store"}});
     if(url.pathname.startsWith("/api/")&&request.method==="OPTIONS")return new Response(null,{status:204,headers:{"Access-Control-Allow-Origin":"*","Access-Control-Allow-Methods":"GET, POST, OPTIONS","Access-Control-Allow-Headers":"Content-Type"}});
     if (url.pathname.startsWith("/api/") || url.pathname === "/ws") {
       const id = env.LOBBY.idFromName("global-lobby");
