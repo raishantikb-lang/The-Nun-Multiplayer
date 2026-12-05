@@ -107,6 +107,17 @@ function createActor(model,height,scene){
  },place(p,t){group.position.set(...p);group.rotation.y=t;},hide(){group.visible=false;},show(){group.visible=true;}};
  scene.add(group);return actor;
 }
+function presentActor(asset,scene){
+ if(!asset?.pos?.length||!asset.idx?.length)return null;
+ const group=new THREE.Group(),g=new THREE.BufferGeometry(),positions=new Float32Array(asset.pos);
+ g.setAttribute('position',new THREE.BufferAttribute(positions,3));g.setAttribute('uv',new THREE.BufferAttribute(new Float32Array(asset.uv),2));g.setIndex(new THREE.BufferAttribute(new Uint32Array(asset.idx),1));g.computeVertexNormals();g.computeBoundingBox();
+ const box=g.boundingBox,scale=1.72/Math.max(.1,box.max.y-box.min.y),mesh=new THREE.Mesh(g,new THREE.MeshLambertMaterial({color:0xffffff,side:THREE.DoubleSide}));
+ mesh.scale.setScalar(scale);mesh.position.y=-box.min.y*scale;mesh.frustumCulled=false;
+ if(asset.texture){const tex=new THREE.TextureLoader().load('data:image/png;base64,'+asset.texture);tex.flipY=false;tex.colorSpace=THREE.SRGBColorSpace;mesh.material.map=tex;}
+ group.add(mesh);scene.add(group);group.visible=false;let phase=0;const c=asset.idle;
+ const mixer={update(dt){if(!c?.raw||!c.frames)return;phase+=dt;const f=(phase/Math.max(.01,c.duration)%1)*(c.frames-1),a=Math.floor(f),b=Math.min(a+1,c.frames-1),u=f-a,n=positions.length;for(let i=0;i<n;i++)positions[i]=(c.raw[a*n+i]*(1-u)+c.raw[b*n+i]*u)/10000;g.attributes.position.needsUpdate=true;g.computeVertexNormals();},stopAllAction(){},uncacheRoot(){}};
+ return {group,source:mesh,mixer,place(p,y){group.position.set(...p);group.rotation.y=y;},show(){group.visible=true;},hide(){group.visible=false;}};
+}
 function deadline(promise,ms,label){
  let timer;return Promise.race([promise,new Promise((_,reject)=>{timer=setTimeout(()=>reject(Error(label+' timed out')),ms);})]).finally(()=>clearTimeout(timer));
 }
@@ -129,6 +140,8 @@ const storyLines=[
  ['After Some Time','The baby is handed over to the ice cream man.'],
  ['Madeline','Madeline witnesses the handover.'],
  ['Madeline','Grief turns to anger.'],
+ ['Years later','Madeline has become the figure who haunts the school.'],
+ ['The sisters','The sisters flee as the school descends into fear.'],
  ['Afterward','Eight sisters were lost. The school fell silent.'],
  ['The End','Nothing would be the same again.']
 ];
@@ -255,7 +268,7 @@ export async function showStory(ctx){
    const obj=new THREE.Mesh(g,m);obj.position.set(...b.position);obj.rotation.y=b.yaw||0;scene.add(obj);if(b.group==='shutter')shutters.push({obj,y:obj.position.y});
   }
   const sisters=layout.ring.map((p,i)=>{const a=createActor(models[i%2?'phillipa.glb':'enda.glb'],1.62+(i%3)*.035,scene);a.place(p,face(p,layout.meeting));a.play(i%2?'idle1':'IdleNormal',true,.85+i*.035);return a;});
-  const madeline=createActor(models['young_evilnun.glb'],1.68,scene),rod=createActor(models['rod.glb'],1.9,scene),baby=createActor(models['baby_fully_rigged.glb'],.54,scene);actors=[...sisters,madeline,rod,baby];
+  const madeline=createActor(models['young_evilnun.glb'],1.68,scene),rod=createActor(models['rod.glb'],1.9,scene),baby=createActor(models['baby_fully_rigged.glb'],.54,scene);const present=presentActor(ctx.presentNun?.(),scene);actors=[...sisters,madeline,rod,baby,...(present?[present]:[])];
   const [giver,receiver]=layout.delivery;const eyeAt=(p,h=1.45)=>elevated(p,h);const middle=lerp(giver,receiver,.5);
   madeline.place(layout.watcher,face(layout.watcher,layout.meeting));madeline.play('IdleLooking');rod.hide();baby.hide();
   function cameraShot(anchor,target,radius,angle,height=1.55){
@@ -272,6 +285,9 @@ export async function showStory(ctx){
    handover:cameraShot(middle,elevated(middle,1.15),2.6,face(giver,receiver),1.55),
    reaction:cameraShot(layout.witness,eyeAt(layout.witness,1.2),1.6,Math.PI*.75,1.5),
   };
+  const finalAnchor=layout.meeting,finalShot=cameraShot(finalAnchor,elevated(finalAnchor,1.1),2.5,Math.PI*.3,1.5);
+  const exitPaths=layout.ring.slice(0,4).map((p,i)=>{const options=nearby(ctx,p,4).filter(q=>d(q,finalAnchor)>d(p,finalAnchor)+.7&&Math.abs(q[1]-p[1])<.3&&ctx.clear(elevated(p,1),elevated(q,1)));return [p,options.sort((a,b)=>d(b,finalAnchor)-d(a,finalAnchor))[0]||p];});
+  function showPresent(){madeline.hide();rod.hide();baby.hide();sisters.forEach(a=>a.hide());if(present){present.place(finalAnchor,face(finalAnchor,finalShot.eye));present.show();}else{madeline.place(finalAnchor,face(finalAnchor,finalShot.eye));madeline.show();}}
   let sceneIndex=-1,previous=performance.now(),start=previous,currentShot=shots.group,lastRendered=0,frameBudget=0,qualitySamples=0;
   function setShot(n,shot){if(n!==sceneIndex){sceneIndex=n;currentShot=shot;}}
   function showHandover(){
@@ -283,12 +299,12 @@ export async function showStory(ctx){
   renderer.render(scene,camera);
   await new Promise(resolve=>requestAnimationFrame(resolve));
   if(closed||abandoned)return;
-  previous=start=performance.now();message.style.display='none';startAmbience();skip.textContent='Skip scene';fade.style.opacity='1';skip.onclick=()=>{const t=(performance.now()-start)/1000;const next=[2,6,10,14,17,19.5,25,28.5,34,40,44].find(x=>x>t+.15);if(next===undefined||next===44){close();return;}if(t<17&&next>=19.5){setShot(5,shots.handover);showHandover();}start=performance.now()-next*1000;};
+  previous=start=performance.now();message.style.display='none';startAmbience();skip.textContent='Skip scene';fade.style.opacity='1';skip.onclick=()=>{const t=(performance.now()-start)/1000;const next=[2,6,10,14,17,19.5,25,28.5,34,37,44,49,54,58].find(x=>x>t+.15);if(next===undefined||next===58){close();return;}if(t<17&&next>=19.5){setShot(5,shots.handover);showHandover();}start=performance.now()-next*1000;};
   function tick(now){
    if(closed||abandoned)return;
    try{
-   if(now-lastRendered<30){frame=requestAnimationFrame(tick);return;}const elapsed=now-previous;const t=(now-start)/1000,dt=clamp(elapsed/1000,0,.10);previous=now;lastRendered=now;if(t>3&&t<39){frameBudget+=elapsed;qualitySamples++;if(qualitySamples>=60){if(frameBudget/qualitySamples>48&&renderer.getPixelRatio()>1){renderer.setPixelRatio(Math.max(1,renderer.getPixelRatio()*.85));renderer.setSize(innerWidth,innerHeight,false);}frameBudget=0;qualitySamples=0;}}
-   if(t>=44){stopAmbience();fade.style.opacity='1';caption.textContent='Story complete';caption.style.bottom='45%';skip.textContent='Back to menu';skip.onclick=close;return;}
+   if(now-lastRendered<30){frame=requestAnimationFrame(tick);return;}const elapsed=now-previous;const t=(now-start)/1000,dt=clamp(elapsed/1000,0,.10);previous=now;lastRendered=now;if(t>3&&t<53){frameBudget+=elapsed;qualitySamples++;if(qualitySamples>=60){if(frameBudget/qualitySamples>48&&renderer.getPixelRatio()>1){renderer.setPixelRatio(Math.max(1,renderer.getPixelRatio()*.85));renderer.setSize(innerWidth,innerHeight,false);}frameBudget=0;qualitySamples=0;}}
+   if(t>=58){stopAmbience();fade.style.opacity='1';caption.textContent='Story complete';caption.style.bottom='45%';skip.textContent='Back to menu';skip.onclick=close;return;}
    let alpha=0,text='';
    if(t<2){setShot(0,shots.group);alpha=1;text='The Betrayal — unofficial fan story';}
    else if(t<6){setShot(1,shots.group);alpha=1-smooth((t-2)/.8);}
@@ -299,7 +315,10 @@ export async function showStory(ctx){
    else if(t<25){setShot(6,shots.handover);const a=elevated(giver,1.02),b=elevated(receiver,1.08);baby.group.position.set(...lerp(lerp(a,b,.23),lerp(a,b,.78),smooth((t-21)/2.1)));baby.group.rotation.y=face(giver,receiver);alpha=1-smooth((t-19.5)/.7);}
    else if(t<28.5){setShot(7,shots.reaction);madeline.play('IdleSearching');text='Madeline witnesses the handover.';alpha=smooth((t-27.5)/1);}
    else if(t<34){setShot(8,shots.reaction);madeline.play('IdleSearching');rod.hide();baby.hide();sisters.forEach(a=>a.hide());alpha=0;text='Grief turns to anger.';}
-   else if(t<40){alpha=1;text='Eight sisters were lost. The school fell silent.';}
+   else if(t<37){alpha=1;text='Years later…';}
+   else if(t<44){if(sceneIndex!==9){setShot(9,finalShot);showPresent();}alpha=1-smooth((t-37)/1.5);text='Madeline had changed.';}
+   else if(t<49){if(sceneIndex!==10){setShot(10,shots.group);present?.hide();madeline.hide();}exitPaths.forEach(([a,b],i)=>{const actor=sisters[i],u=smooth((t-44-i*.3)/3.8);actor.show();actor.place(lerp(a,b,u),face(a,b));const clip=actor.clips.find(c=>/run|walk/i.test(c.name));if(clip)actor.play(clip.name);});text='The sisters fled in fear.';alpha=smooth((t-48)/1);}
+   else if(t<54){alpha=1;text='Eight sisters were lost. The school fell silent.';}
    else{alpha=1;text='Nothing would be the same again.';}
    // Keep titles readable over a black scene, with captions above the fade.
    fade.style.opacity=String(alpha);caption.textContent=text;caption.style.bottom=alpha>.95?'45%':'6vh';
