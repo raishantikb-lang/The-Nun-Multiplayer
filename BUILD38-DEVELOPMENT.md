@@ -21,3 +21,7 @@ This branch is intentionally separate from the working Build 37 release. Do not 
 ## Revision 2
 
 Added mutually exclusive host/guest Nun role checkboxes, server-stored role and slot assignment, player-controlled Nun pose relay for either slot, role-specific puzzle permissions and tag-based day progression. The student view renders the Nun once, rather than an additional student model. Added View Story as a timed subtitle storyboard preview only. The actual 3D story models are not yet in the repository. Browser and real two-device tests remain necessary.
+
+## Revision 3
+
+Fixed host fallback and autonomous solo-bot protect behavior. Mock server tests passed for both role assignments, authorization, stale-day tags, pose relay and host-slot retention. Actual browser and live network tests are still outstanding.
