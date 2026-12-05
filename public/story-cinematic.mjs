@@ -42,34 +42,42 @@ function fit(ctx,p){
  if(!Number.isFinite(y))return null;
  const q=[p[0],y,p[2]];return ctx.open(q)?q:null;
 }
-function nearby(ctx,anchor,max=5){
+function nearby(ctx,anchor,max=8){
  if(!anchor)return [];
- const candidates=[];
- for(const radius of [.6,1,1.5,2,2.6,3.2,4,5,6]){if(radius>max)continue;for(let j=0;j<16;j++){
-  const q=fit(ctx,offset(anchor,radius,j*Math.PI/8));if(q&&Math.abs(q[1]-anchor[1])<.35)candidates.push(q);
+ const candidates=[],seen=new Set();
+ for(const radius of [0,.6,1,1.5,2,2.6,3.2,4,5,6,8,10,12]){if(radius>max)continue;for(let j=0;j<16;j++){
+  const q=fit(ctx,offset(anchor,radius,j*Math.PI/8));if(!q)continue;
+  const k=q.map(x=>Math.round(x*5)).join(',');if(!seen.has(k)){seen.add(k);candidates.push(q);}
  }}
- return candidates;
+ return candidates.sort((a,b)=>d(a,anchor)-d(b,anchor));
 }
 export function stageLayout(ctx){
- const laundry=ctx.laundry,entrance=ctx.entrance;
- if(!laundry||!entrance)throw Error('Required school scene markers missing.');
- const candidates=nearby(ctx,laundry,6);
- let meeting=null,ring=null;
- for(const c of candidates){
-  for(const radius of [1.65,1.45,1.25,1.05]){for(const rotation of [0,Math.PI/8]){
-   const points=Array.from({length:8},(_,i)=>fit(ctx,offset(c,radius,rotation+i*Math.PI/4)));
-   if(points.every(p=>p&&Math.abs(p[1]-c[1])<.18&&ctx.clear(elevated(p,1),elevated(c,1)))){meeting=c;ring=points;break;}
-  }if(ring)break;}if(ring)break;
+ const laundry=ctx.laundry||ctx.stairs[0],entrance=ctx.entrance||laundry;
+ if(!laundry)throw Error('School scene markers missing.');
+ const candidates=nearby(ctx,laundry,12);
+ let meeting=null,ring=null,best=null;
+ for(const c of candidates.slice(0,120)){
+  const points=nearby(ctx,c,3.2).filter(p=>Math.abs(p[1]-c[1])<.4&&d(p,c)>.45);
+  const selected=[];
+  for(let i=0;i<8;i++){
+   const desired=offset(c,1.45,i*Math.PI/4);
+   const available=points.filter(p=>selected.every(q=>d(p,q)>.52));
+   available.sort((a,b)=>(d(a,desired)+(ctx.clear(elevated(a,1),elevated(c,1))?0:2))-(d(b,desired)+(ctx.clear(elevated(b,1),elevated(c,1))?0:2)));
+   if(!available.length)break;selected.push(available[0]);
+  }
+  if(!best||selected.length>best.ring.length)best={meeting:c,ring:selected};
+  if(selected.length===8){meeting=c;ring=selected;break;}
  }
- if(!ring)throw Error('Could not find clear meeting space near the laundry door on this map.');
+ if(!ring&&best?.ring.length>=2){meeting=best.meeting;ring=best.ring;}
+ // A crowded or narrow room can use a smaller cast and close-ups.
+ if(!ring){meeting=candidates[0]||fit(ctx,laundry)||laundry.slice();ring=[meeting,offset(meeting,.85,0)];}
  const steps=ctx.stairs.slice().sort((a,b)=>d(a,meeting)-d(b,meeting));
- const watcher=steps.map(p=>fit(ctx,p)).find(Boolean)||nearby(ctx,steps[0],2)[0];
- if(!watcher)throw Error('No clear staircase position.');
- const doors=nearby(ctx,entrance,6).sort((a,b)=>d(a,entrance)-d(b,entrance));
+ const watcher=steps.map(p=>fit(ctx,p)).find(Boolean)||nearby(ctx,steps[0],3)[0]||nearby(ctx,meeting,3).find(p=>d(p,meeting)>1)||meeting;
+ const doors=nearby(ctx,entrance,10);
  let delivery=null;
- for(const a of doors){const b=doors.find(b=>d(a,b)>.95&&d(a,b)<1.65&&Math.abs(a[1]-b[1])<.15&&ctx.clear(elevated(a,1),elevated(b,1)));if(b){delivery=[a,b];break;}}
- if(!delivery)throw Error('No clear handover space near the entrance.');
- const witness=doors.find(q=>d(q,delivery[0])>2.1&&d(q,delivery[0])<4.5)||doors[doors.length-1];
+ for(const a of doors){const b=doors.find(b=>d(a,b)>.95&&d(a,b)<1.65&&Math.abs(a[1]-b[1])<.35&&ctx.clear(elevated(a,1),elevated(b,1)));if(b){delivery=[a,b];break;}}
+ if(!delivery){const a=doors[0]||meeting;const b=doors.find(p=>d(p,a)>.8&&d(p,a)<2.5&&Math.abs(p[1]-a[1])<.4)||fit(ctx,offset(a,1.1,0))||offset(a,1.1,0);delivery=[a,b];}
+ const witness=doors.find(q=>d(q,delivery[0])>2.1&&d(q,delivery[0])<4.5)||watcher;
  return {meeting,ring,watcher,delivery,witness};
 }
 function makeTexture(raw){
