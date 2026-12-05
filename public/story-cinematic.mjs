@@ -46,7 +46,7 @@ function nearby(ctx,anchor,max=5){
  if(!anchor)return [];
  const candidates=[];
  for(const radius of [.6,1,1.5,2,2.6,3.2,4,5,6]){if(radius>max)continue;for(let j=0;j<16;j++){
-  const q=fit(ctx,offset(anchor,radius,j*Math.PI/8));if(q)candidates.push(q);
+  const q=fit(ctx,offset(anchor,radius,j*Math.PI/8));if(q&&Math.abs(q[1]-anchor[1])<.35)candidates.push(q);
  }}
  return candidates;
 }
@@ -56,9 +56,9 @@ export function stageLayout(ctx){
  const candidates=nearby(ctx,laundry,6);
  let meeting=null,ring=null;
  for(const c of candidates){
-  for(const radius of [1.45,1.25,1.05]){for(const rotation of [0,Math.PI/8]){
+  for(const radius of [1.65,1.45,1.25,1.05]){for(const rotation of [0,Math.PI/8]){
    const points=Array.from({length:8},(_,i)=>fit(ctx,offset(c,radius,rotation+i*Math.PI/4)));
-   if(points.every(p=>p&&Math.abs(p[1]-c[1])<.18)){meeting=c;ring=points;break;}
+   if(points.every(p=>p&&Math.abs(p[1]-c[1])<.18&&ctx.clear(elevated(p,1),elevated(c,1)))){meeting=c;ring=points;break;}
   }if(ring)break;}if(ring)break;
  }
  if(!ring)throw Error('Could not find clear meeting space near the laundry door on this map.');
@@ -91,10 +91,10 @@ function createActor(model,height,scene){
  source.updateMatrixWorld(true);const box=new THREE.Box3().setFromObject(source),size=box.getSize(new THREE.Vector3()),center=box.getCenter(new THREE.Vector3());
  if(!Number.isFinite(size.y)||size.y<.00001)throw Error('Empty character model');
  const scale=height/size.y;holder.scale.setScalar(scale);holder.position.set(-center.x*scale,-box.min.y*scale,-center.z*scale);
- source.traverse(o=>{if(o.isMesh){o.castShadow=false;o.receiveShadow=false;o.frustumCulled=false;}});
+ source.traverse(o=>{if(o.isMesh){o.castShadow=false;o.receiveShadow=false;o.frustumCulled=true;}});
  const mixer=new THREE.AnimationMixer(source);let current=null;
  const actor={group,holder,source,mixer,clips:model.animations,play(name,loop=true,speed=1){
-  const clip=THREE.AnimationClip.findByName(model.animations,name);if(!clip)return;
+  const clip=THREE.AnimationClip.findByName(model.animations,name)||model.animations.find(c=>c.name.toLowerCase()===name.toLowerCase())||model.animations.find(c=>/idle/i.test(c.name));if(!clip)return;
   const next=mixer.clipAction(clip);if(next===current)return;next.reset();next.enabled=true;next.setEffectiveTimeScale(speed);next.setEffectiveWeight(1);next.setLoop(loop?THREE.LoopRepeat:THREE.LoopOnce,loop?Infinity:1);next.clampWhenFinished=!loop;next.play();if(current)current.crossFadeTo(next,.22,false);current=next;
  },place(p,t){group.position.set(...p);group.rotation.y=t;},hide(){group.visible=false;},show(){group.visible=true;}};
  scene.add(group);return actor;
@@ -120,7 +120,9 @@ const storyLines=[
  ['Madeline','Madeline hears the conversation.'],
  ['After Some Time','The baby is handed over to the ice cream man.'],
  ['Madeline','Madeline witnesses the handover.'],
- ['The End','The school fell silent. Nothing would be the same again.']
+ ['Madeline','Grief turns to anger.'],
+ ['Afterward','Eight sisters were lost. The school fell silent.'],
+ ['The End','Nothing would be the same again.']
 ];
 
 export async function showStory(ctx){
@@ -229,15 +231,15 @@ export async function showStory(ctx){
   await new Promise(r=>setTimeout(r,0));
   if(closed||abandoned)return;
   const layout=stageLayout(ctx);
-  renderer=new THREE.WebGLRenderer({antialias:false,alpha:false,powerPreference:'high-performance'});renderer.setPixelRatio(Math.min(devicePixelRatio,1));renderer.setSize(innerWidth,innerHeight,false);renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.setClearColor(0x141515);renderer.domElement.style.cssText='position:absolute;inset:0;width:100%;height:100%;z-index:1';
+  renderer=new THREE.WebGLRenderer({antialias:false,alpha:false,powerPreference:'high-performance'});renderer.setPixelRatio(Math.min(devicePixelRatio,1.75,Math.sqrt(1150000/(innerWidth*innerHeight))));renderer.setSize(innerWidth,innerHeight,false);renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.setClearColor(0x141515);renderer.domElement.style.cssText='position:absolute;inset:0;width:100%;height:100%;z-index:1';
   layer.insertBefore(renderer.domElement,fade);
   scene=new THREE.Scene();scene.background=new THREE.Color(0x131313);scene.add(new THREE.HemisphereLight(0xe6e8e5,0x51443f,1.8));const fill=new THREE.DirectionalLight(0xffe2bf,1.4);fill.position.set(-12,20,20);scene.add(fill);
   const camera=new THREE.PerspectiveCamera(68,innerWidth/innerHeight,.045,80),textureCache=new Map(),materialCache=new Map(),shutters=[];
-  const centers=[layout.meeting,layout.watcher,...layout.delivery];
+  const centers=[layout.meeting,layout.watcher,...layout.delivery,layout.witness];
   for(const b of ctx.meshes()){
    if(!b.vertices||!b.vertices.length||b.group.startsWith('item:')||b.group.startsWith('installed')||['padlock','chain'].includes(b.group))continue;
    const bounds=b.bounds,center=b.position.map((x,i)=>x+(bounds?.center[i]||0));
-   if(centers.every(c=>d(c,center)>(bounds?.radius||0)+14))continue;
+   if(centers.every(c=>d(c,center)>(bounds?.radius||0)+10))continue;
    const g=new THREE.BufferGeometry(),buffer=new THREE.InterleavedBuffer(b.vertices,8);
    g.setAttribute('position',new THREE.InterleavedBufferAttribute(buffer,3,0));g.setAttribute('normal',new THREE.InterleavedBufferAttribute(buffer,3,3));g.setAttribute('uv',new THREE.InterleavedBufferAttribute(buffer,2,6));g.computeBoundingSphere();
    let m=materialCache.get(b.material);
@@ -262,7 +264,7 @@ export async function showStory(ctx){
    handover:cameraShot(middle,elevated(middle,1.15),2.6,face(giver,receiver),1.55),
    reaction:cameraShot(layout.witness,eyeAt(layout.witness,1.2),1.6,Math.PI*.75,1.5),
   };
-  let sceneIndex=-1,previous=performance.now(),start=previous,currentShot=shots.group;
+  let sceneIndex=-1,previous=performance.now(),start=previous,currentShot=shots.group,lastRendered=0,frameBudget=0,qualitySamples=0;
   function setShot(n,shot){if(n!==sceneIndex){sceneIndex=n;currentShot=shot;}}
   function showHandover(){
    sisters.forEach(a=>a.hide());sisters[1].show();sisters[1].place(giver,face(giver,receiver));sisters[1].play('idle_basket');rod.show();rod.place(receiver,face(receiver,giver));rod.play('idle_look');baby.show();baby.group.rotation.z=Math.PI*.42;madeline.place(layout.witness,face(layout.witness,middle));madeline.play('IdleNormal');for(const q of shutters)q.obj.position.y=q.y+2.75;
@@ -273,12 +275,12 @@ export async function showStory(ctx){
   renderer.render(scene,camera);
   await new Promise(resolve=>requestAnimationFrame(resolve));
   if(closed||abandoned)return;
-  previous=start=performance.now();message.style.display='none';startAmbience();skip.textContent='Skip scene';fade.style.opacity='1';skip.onclick=()=>{const t=(performance.now()-start)/1000;const next=[2,6,10,14,17,19.5,25,28.5,31].find(x=>x>t+.15);if(next===undefined||next===31){close();return;}if(t<17&&next>=19.5){setShot(5,shots.handover);showHandover();}start=performance.now()-next*1000;};
+  previous=start=performance.now();message.style.display='none';startAmbience();skip.textContent='Skip scene';fade.style.opacity='1';skip.onclick=()=>{const t=(performance.now()-start)/1000;const next=[2,6,10,14,17,19.5,25,28.5,34,40,44].find(x=>x>t+.15);if(next===undefined||next===44){close();return;}if(t<17&&next>=19.5){setShot(5,shots.handover);showHandover();}start=performance.now()-next*1000;};
   function tick(now){
    if(closed||abandoned)return;
    try{
-   const t=(now-start)/1000,dt=clamp((now-previous)/1000,0,.05);previous=now;
-   if(t>=31){stopAmbience();fade.style.opacity='1';caption.textContent='Story complete';caption.style.bottom='45%';skip.textContent='Back to menu';skip.onclick=close;return;}
+   if(now-lastRendered<30){frame=requestAnimationFrame(tick);return;}const elapsed=now-previous;const t=(now-start)/1000,dt=clamp(elapsed/1000,0,.10);previous=now;lastRendered=now;if(t>3&&t<39){frameBudget+=elapsed;qualitySamples++;if(qualitySamples>=60){if(frameBudget/qualitySamples>48&&renderer.getPixelRatio()>1){renderer.setPixelRatio(Math.max(1,renderer.getPixelRatio()*.85));renderer.setSize(innerWidth,innerHeight,false);}frameBudget=0;qualitySamples=0;}}
+   if(t>=44){stopAmbience();fade.style.opacity='1';caption.textContent='Story complete';caption.style.bottom='45%';skip.textContent='Back to menu';skip.onclick=close;return;}
    let alpha=0,text='';
    if(t<2){setShot(0,shots.group);alpha=1;text='The Betrayal — unofficial fan story';}
    else if(t<6){setShot(1,shots.group);alpha=1-smooth((t-2)/.8);}
@@ -288,11 +290,13 @@ export async function showStory(ctx){
    else if(t<19.5){if(sceneIndex!==5){setShot(5,shots.handover);showHandover();}alpha=1;text='After Some Time';}
    else if(t<25){setShot(6,shots.handover);const a=elevated(giver,1.02),b=elevated(receiver,1.08);baby.group.position.set(...lerp(lerp(a,b,.23),lerp(a,b,.78),smooth((t-21)/2.1)));baby.group.rotation.y=face(giver,receiver);alpha=1-smooth((t-19.5)/.7);}
    else if(t<28.5){setShot(7,shots.reaction);madeline.play('IdleSearching');text='Madeline witnesses the handover.';alpha=smooth((t-27.5)/1);}
-   else{alpha=1;text='The school fell silent. Nothing would be the same again.';}
+   else if(t<34){setShot(8,shots.reaction);madeline.play('IdleSearching');rod.hide();baby.hide();sisters.forEach(a=>a.hide());alpha=0;text='Grief turns to anger.';}
+   else if(t<40){alpha=1;text='Eight sisters were lost. The school fell silent.';}
+   else{alpha=1;text='Nothing would be the same again.';}
    // Keep titles readable over a black scene, with captions above the fade.
    fade.style.opacity=String(alpha);caption.textContent=text;caption.style.bottom=alpha>.95?'45%':'6vh';
    if(currentShot){const drift=.08*Math.sin(t*.65);camera.position.set(currentShot.eye[0]+drift,currentShot.eye[1],currentShot.eye[2]);camera.lookAt(...currentShot.target);}
-   const width=innerWidth,height=innerHeight;if(renderer.domElement.clientWidth!==width||renderer.domElement.clientHeight!==height)renderer.setSize(width,height,false);if(camera.aspect!==width/height){camera.aspect=width/height;camera.updateProjectionMatrix();}
+   const width=innerWidth,height=innerHeight;if(renderer.domElement.width!==Math.floor(width*renderer.getPixelRatio())||renderer.domElement.height!==Math.floor(height*renderer.getPixelRatio()))renderer.setSize(width,height,false);if(camera.aspect!==width/height){camera.aspect=width/height;camera.updateProjectionMatrix();}
    for(const a of actors)if(a.group.visible)a.mixer.update(dt);
    renderer.render(scene,camera);frame=requestAnimationFrame(tick);
    }catch(error){console.warn('Story rendering:',error);fallback(error?.message||String(error));}
