@@ -1,17 +1,17 @@
 // Original-rule adaptation. Geometry, exact scene spawn slots and AI integration are separate.
 // Original level3 MonoBehaviour 6801 references two nail transforms: 2840 and 2841.
 export function initialPuzzle() {
-  return {revision:0,downed:{},floorDowned:{},reviveExit:{},bathroomVent:false,doors:{},positions:{},falls:{},props:{},power:false,shutters:false,shutterStartedAt:null,locker:false,nails:[],trapdoor:false,mascot:false,pieces:[],nunState:"roaming",prayerUntil:0,safeKeyTaken:false,safe:"locked",escaped:false,held:{},items:{cable:"scene",code:"scene",crowbar:"scene",goat:"scene",blanket:"scene",scissors:"locker",wings:"mascot",safeKey:"waist",masterKey:"safe",...Object.fromEntries([1873,1955,2049,2051,2480,2484,2633,2748,2781,2884,2940,3079].map(n=>["book:"+n,"scene"]))},day:1,dayStartedAt:0,gameOver:false,gameOverAt:null};
+  return {revision:0,downed:{},floorDowned:{},reviveExit:{},bathroomVent:false,doors:{},positions:{},falls:{},props:{},power:false,shutters:false,shutterStartedAt:null,locker:false,nails:[],trapdoor:false,mascot:false,pieces:[],nunState:"roaming",prayerUntil:0,safeKeyTaken:false,safe:"locked",exitUnlocked:false,escapedPlayers:{},escaped:false,held:{},items:{cable:"scene",code:"scene",crowbar:"scene",goat:"scene",blanket:"scene",scissors:"locker",wings:"mascot",safeKey:"waist",masterKey:"safe",...Object.fromEntries([1873,1955,2049,2051,2480,2484,2633,2748,2781,2884,2940,3079].map(n=>["book:"+n,"scene"]))},day:1,dayStartedAt:0,gameOver:false,gameOverAt:null};
 }
 
 export function applyPuzzle(s, player, action, host, now) {
   const fail=message=>({ok:false,message,state:s});
   const success=(message="")=>{s.revision++;return {ok:true,message,state:s};};
   if(!action || typeof action.type!=="string")return fail("Invalid interaction");
-  if(s.escaped||s.gameOver)return fail("Game finished");
+  if(s.escaped||s.gameOver)return fail("Game finished");if(s.escapedPlayers?.[player])return fail("Already escaped");
   const held=()=>s.held[player]||null;
   const consume=(item,where)=>{delete s.held[player];s.items[item]=where;};
-  s.downed ||= {};s.floorDowned ||= {};s.reviveExit ||= {};s.doors ||= {};s.positions ||= {};s.falls ||= {};s.props ||= {};for(const n of [1873,1955,2049,2051,2480,2484,2633,2748,2781,2884,2940,3079]){const k="book:"+n;if(!(k in s.items))s.items[k]="scene";}
+  s.escapedPlayers ||= {};s.downed ||= {};s.floorDowned ||= {};s.reviveExit ||= {};s.doors ||= {};s.positions ||= {};s.falls ||= {};s.props ||= {};for(const n of [1873,1955,2049,2051,2480,2484,2633,2748,2781,2884,2940,3079]){const k="book:"+n;if(!(k in s.items))s.items[k]="scene";}
   const pos=value=>Array.isArray(value)&&value.length===3&&value.every(v=>typeof v==="number"&&Number.isFinite(v)&&Math.abs(v)<500)?value:null;
   const remember=(item,value)=>{const p=pos(value);if(p)s.positions[item]=p;};
   const rememberFall=(item,from,to)=>{const a=pos(from),b=pos(to);if(!b)return false;remember(item,b);delete s.falls[item];if(a&&a[1]>=b[1]&&a[1]-b[1]<30&&Math.hypot(a[0]-b[0],a[2]-b[2])<3){s.falls[item]={from:a,to:b,at:now,duration:Math.max(150,Math.min(1600,Math.sqrt(2*Math.max(0,a[1]-b[1])/9.81)*1000))};}return true;};
@@ -96,7 +96,8 @@ export function applyPuzzle(s, player, action, host, now) {
       s.safe="closed";return success();
     case "exit-padlock":
       if(!s.shutters||held()!=="masterKey")return fail("Master Key required");
-      consume("masterKey","installed");s.escaped=true;return success();
+      consume("masterKey","installed");s.exitUnlocked=true;s.exitPosition=pos(positions[player]);s.escapedPlayers[player]=true;for(const id of action.exitPlayers||[]){const a=pos(positions[id]),b=s.exitPosition;if(a&&b&&Math.abs(a[1]-b[1])<.8&&Math.hypot(a[0]-b[0],a[2]-b[2])<2.2)s.escapedPlayers[id]=true;}return success();
+    case "exit-walk": {const a=pos(positions[player]),b=pos(s.exitPosition);if(!s.exitUnlocked||!a||!b||Math.abs(a[1]-b[1])>1||Math.hypot(a[0]-b[0],a[2]-b[2])>3)return fail("Approach the open entrance");dropFor(player);s.escapedPlayers[player]=true;return success();}
     case "next-day":
       if(!host)return fail("Host required");
       return nextDay();
