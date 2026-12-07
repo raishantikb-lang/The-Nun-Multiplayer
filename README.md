@@ -19,7 +19,7 @@ Thanks to everyone who played, tested and supported the project.
 
 ### Third-party model contributors
 
-The Nun | Nun — wub; Ancient key — purpura98; evil nun 2 key — dallas.wilkerson; evil_nun_1_map is8 — yaroslavchernogalow12. These four attributions use supplied CC BY 4.0 information. Models may have been adapted for browser rendering. The source licences and any underlying rights in characters and original game content have not all been independently verified.
+The Nun | Nun — wub; Ancient key — purpura98; evil nun 2 key — dallas.wilkerson; evil_nun_1_map is8 — yaroslavchernogalow12. We have credited these four models using the supplied CC BY 4.0 licence information. Some models may have been adapted for the game. We have not confirmed every source licence or the rights to the original characters and game content.
 
 
 ### Story model contributors
@@ -30,20 +30,29 @@ The Nun | Nun — wub; Ancient key — purpura98; evil nun 2 key — dallas.wilk
 - **[Baby (Fully Rigged)](https://skfb.ly/oGoqo)** — omermedia; [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
 - **[Evil Nun 2 \| Sister Madeline](https://skfb.ly/opNWz)** — Vince Louis; [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
 
-Models are credited under the supplied CC BY 4.0 licences. Placement, scale and playback may be adapted. Underlying character rights have not been independently verified.
+We have credited these models using the CC BY 4.0 licences provided with them. Placement, scale and playback may be adapted. We have not confirmed whether the licences also cover the original characters.
 
+
+### Story II model contributors
+
+- [Child Rod Lore (Ice Scream) - Rigged](https://skfb.ly/pOTT6) — itsislom; [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Modified: reduced geometry, sampled texture colors, adjusted standing pose.
+- [Evil Nun 1.1.8.1 Mask](https://skfb.ly/pONyV) — BonkkeddLOL; [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Modified: reduced geometry and sampled texture colors.
 
 ### Audio, artwork and typography
 
-Original and supplied recordings, artwork and fonts remain subject to their respective rights. Not all source licences have been verified.
+We have credited the creators we know. We have not yet confirmed the sources or licences of every recording, artwork or font, including the menu click and item pickup sounds. If you recognise an asset that needs a credit or permission, please let us know.
 
 ### Technology
 
 Three.js 0.160.1 (MIT), Cloudflare Workers and GitHub.
 
+### To the Keplerians Team
+
+If you are reading this, thank you for creating the game that inspired this project. The original game and its atmosphere are the reason this fangame exists. Our intention is to celebrate your work and explore cooperative gameplay, not to claim your creations as our own or to impersonate your studio. We encourage players to support your official games. We want to be transparent about the use of original assets and respectful of your rights. If you have questions, corrections, concerns or licensing requirements, we welcome communication through the project repository or Brother Alex channel. We will consider your concerns in good faith and take appropriate action, including removing or replacing material if necessary. We do not claim that you have approved or endorsed this project. Thank you for your time and for inspiring this work.
+
 ### Rights and licensing
 
-Original and third-party intellectual property remains with its respective rights holders. No affiliation, sponsorship or endorsement by Keplerians is claimed. Attribution, free access and good intentions do not themselves grant permission to use or redistribute protected assets. Permission for all original assets, audio and fonts has not been verified. No blanket licence is asserted for the repository or its bundled assets. This notice does not override applicable law.
+All original and third-party assets belong to their respective rights holders. This project is not affiliated with or endorsed by Keplerians. We have not confirmed permission to use or redistribute every asset, recording or font. Giving credit and making the game free do not replace permission. The repository does not grant a general licence to these assets. If anything needs correcting or removing, please contact us.
 
 Model sources: [evil nun 2 key](https://skfb.ly/oFCxK), [evil_nun_1_map is8](https://skfb.ly/oXq6C), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
 
