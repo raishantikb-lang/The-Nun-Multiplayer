@@ -62,5 +62,5 @@ Contact: [project repository](https://github.com/raishantikb-lang/The-Nun-Multip
 
 For bug reports, technical support, feedback, attribution corrections and intellectual property concerns, contact the project maintainer. Please do not send passwords, private account details or other sensitive information. This is a fangame support address, not official Keplerians support.
 
-Email: [testrai032@gmail.com](mailto:testrai032@gmail.com)
+Email: [akivastudio.support@gmail.com](mailto:akivastudio.support@gmail.com)
 
