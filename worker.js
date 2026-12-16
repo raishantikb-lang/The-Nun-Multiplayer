@@ -265,3 +265,5 @@ export class Lobby {
 // Build 38 deployment retry: expanded support contact and refreshed client assets.
 
 // Retry production deployment for revision 7.
+
+// Retry production build for neck fix, revision 8.
