@@ -807,7 +807,7 @@ function navFloor(x,z,y){return floorAt(x,z,y+.43,y-.65);}
 const mainStairs=[[-29.20,13.285,40.85],[-29.20,13.285,41.25],[-29.20,11.502,45.15],[-32.00,11.502,45.15],[-32.00,9.729,41.20],[-32.00,9.723,40.50]];let stairTransit=null;
 function stairWaypoint(goal){const p=nun.p,down=goal[1]<11,up=goal[1]>12.5;const inside=p[0]>-32.87&&p[0]<-28.31&&p[2]>41.3&&p[2]<46.1;if(stairTransit&&((stairTransit.down&&!down)||(!stairTransit.down&&!up)))stairTransit=null;if(!stairTransit&&((down&&p[1]>11.05)||(up&&p[1]<12.45))){const route=down?mainStairs:mainStairs.slice().reverse();let index=0;if(inside){let best=Infinity;for(let i=0;i<route.length;i++){const d=hd(p,route[i])+2*Math.abs(p[1]-route[i][1]);if(d<best){best=d;index=i;}}}stairTransit={down,route,index};navPath=[];navJob=null;navWanted=null;navTime=0;}if(!stairTransit)return goal;const s=stairTransit;while(s.index<s.route.length&&hd(p,s.route[s.index])<.27&&Math.abs(p[1]-s.route[s.index][1])<.34){s.index++;navPath=[];navJob=null;navWanted=null;navTime=0;}if(s.index>=s.route.length){stairTransit=null;return goal;}return s.route[s.index];}
 function navHeight(x,z,y){if(!Number.isFinite(y))return 0;if(!blocked(x,z,y,1.55,.155,true)&&!roofBlocksStanding(x,z,y,1.55,.155))return 1.55;const nearVent=Object.values(ventBlockers).some(g=>{const p=groups[g]?.p;return p&&Math.hypot(x-p[0],z-p[2])<2.0&&Math.abs(y-p[1])<1.2;})||(groups[bathroomVent]?.p&&Math.hypot(x-groups[bathroomVent].p[0],z-groups[bathroomVent].p[2])<1.65&&Math.abs(y-groups[bathroomVent].p[1])<1.2);if(difficultyMode!=='easy'&&nearVent&&(blocked(x,z,y,1.55,.155,true,true)||roofBlocksStanding(x,z,y,1.55,.155))&&!blocked(x,z,y,.82,.155,true))return .82;return 0;}
-function navSegment(a,b,standOnly=false,avoid=false){const distance=hd(a,b),steps=Math.max(1,Math.ceil(distance/.09));let y=a[1],h=1.55;for(let i=1;i<=steps;i++){const k=i/steps,x=a[0]+(b[0]-a[0])*k,z=a[2]+(b[2]-a[2])*k,q=navFloor(x,z,y),height=navHeight(x,z,q);if(!height||standOnly&&height<1||avoid&&((navBad.get(navCell([x,q,z]))||0)>clock||(navBad.get(navEdge(a,b))||0)>clock))return null;y=q;h=Math.min(h,height);}if(Math.abs(y-b[1])>.45)return null;return {p:[b[0],y,b[2]],h};}
+function navSegment(a,b,standOnly=false,avoid=false){const distance=hd(a,b),steps=Math.max(1,Math.ceil(distance/.09)),badEdge=avoid&&navBad.size?navEdge(a,b):null;if(badEdge&&(navBad.get(badEdge)||0)>clock)return null;let y=a[1],h=1.55;for(let i=1;i<=steps;i++){const k=i/steps,x=a[0]+(b[0]-a[0])*k,z=a[2]+(b[2]-a[2])*k,q=navFloor(x,z,y),height=navHeight(x,z,q);if(!height||standOnly&&height<1||avoid&&navBad.size&&((navBad.get(navCell([x,q,z]))||0)>clock))return null;y=q;h=Math.min(h,height);}if(Math.abs(y-b[1])>.45)return null;return {p:[b[0],y,b[2]],h};}
 function lineClear(a,b){return !!navSegment(a,b,false,true);}
 function heapPush(a,v){let i=a.length;a.push(v);while(i){let p=(i-1)>>1;if(a[p].f<=v.f)break;a[i]=a[p];i=p;}a[i]=v;}function heapPop(a){const root=a[0],tail=a.pop();if(a.length){let i=0;while(i*2+1<a.length){let c=i*2+1;if(c+1<a.length&&a[c+1].f<a[c].f)c++;if(a[c].f>=tail.f)break;a[i]=a[c];i=c;}a[i]=tail;}return root;}
 // Independent corridor planner: stable world-space graph, A* and collision-checked string pulling.
@@ -849,11 +849,11 @@ function installSchoolNavigationGraph(json){
  if(json?.format!=='TNM-school-navigation-1'||json.step!==.30||!Array.isArray(json.rows)||json.rows.length<100||json.rows.length>120000)throw Error('Invalid school navigation graph');
  const points=[],links=[],tight=[],buckets=new Map(),step=json.step,N=json.rows.length;
  for(let i=0;i<N;i++){const r=json.rows[i];if(r.length<4||!r.every(Number.isInteger)||r.slice(4).some(v=>!v||Math.abs(v)>N))throw Error('Invalid graph node');const p=[r[0]*step,r[1]/10000,r[2]*step];points.push(p);links.push(r.slice(4));tight.push(r[3]);const k=r[0]+','+r[2];if(!buckets.has(k))buckets.set(k,[]);buckets.get(k).push(i);}
- schoolNavGraph={points,links,tight,buckets,step};return schoolNavGraph;
+ const cellKeys=points.map(navCell);schoolNavGraph={points,links,tight,buckets,step,cellKeys};return schoolNavGraph;
 }
 async function loadSchoolNavigationGraph(){try{const r=await fetch('/school-nav-r11.json');if(!r.ok)throw Error('HTTP '+r.status);installSchoolNavigationGraph(await r.json());}catch(e){console.warn('School graph unavailable; using geometry fallback',e);}}
 function* graphPathSearch(start,goal){
- const G=schoolNavGraph;if(!G)return null;const {points,links,tight,buckets,step}=G,N=points.length;
+ const G=schoolNavGraph;if(!G)return null;const {points,links,tight,buckets,step,cellKeys}=G,N=points.length;
  function anchors(p,reverse){const ix=Math.round(p[0]/step),iz=Math.round(p[2]/step),list=[];for(let dx=-3;dx<=3;dx++)for(let dz=-3;dz<=3;dz++)for(const i of buckets.get((ix+dx)+','+(iz+dz))||[]){const q=points[i],d=hd(q,p)+Math.abs(q[1]-p[1]);if(hd(q,p)<=.90&&Math.abs(q[1]-p[1])<.46)list.push({i,d});}list.sort((a,b)=>a.d-b.d);const out=[];for(const {i,d} of list){if(navSegment(reverse?points[i]:p,reverse?p:points[i],false,true)){out.push({i,d});if(out.length===4)break;}}return out;}
  const starts=anchors(start,false),ends=anchors(goal,true);if(!starts.length||!ends.length)return null;const endCosts=new Map(ends.map(v=>[v.i,v.d])),bad=new Set(),metric=i=>hd(points[i],goal)+Math.abs(points[i][1]-goal[1])*.55;
  for(let attempt=0;attempt<3;attempt++){
@@ -861,20 +861,24 @@ function* graphPathSearch(start,goal){
   for(const a of starts){g[a.i]=a.d;heapPush(heap,{i:a.i,g:a.d,f:a.d+metric(a.i)});}
   let end=-1,visits=0;
   while(heap.length&&visits++<N*3){
-   if(visits%64===0)yield;
+   if(visits%24===0)yield;
    const cur=heapPop(heap),i=cur.i;if(cur.g>g[i]+.000001)continue;
    if(endCosts.has(i)){end=i;break;}
-   for(const enc of links[i]){if(enc<0&&difficultyMode==='easy')continue;const j=Math.abs(enc)-1;if(bad.has(i*N+j)||((navBad.get(navEdge(points[i],points[j]))||0)>clock)||((navBad.get(navCell(points[j]))||0)>clock))continue;const a=points[i],b=points[j],d=hd(a,b)+Math.abs(a[1]-b[1])*.55+(tight[j]?.22:0)+(enc<0?.55:0),cost=cur.g+d;if(cost>=g[j]-.000001)continue;g[j]=cost;parent[j]=i;heapPush(heap,{i:j,g:cost,f:cost+metric(j)});}
+   for(const enc of links[i]){if(enc<0&&difficultyMode==='easy')continue;const j=Math.abs(enc)-1;if(bad.has(i*N+j)||(navBad.size&&((navBad.get(cellKeys[i]+'>'+cellKeys[j])||0)>clock||(navBad.get(cellKeys[j])||0)>clock)))continue;const a=points[i],b=points[j],d=hd(a,b)+Math.abs(a[1]-b[1])*.55+(tight[j]?.22:0)+(enc<0?.55:0),cost=cur.g+d;if(cost>=g[j]-.000001)continue;g[j]=cost;parent[j]=i;heapPush(heap,{i:j,g:cost,f:cost+metric(j)});}
   }
   if(end<0)return null;
   const ids=[];for(let i=end;i>=0;i=parent[i])ids.push(i);ids.reverse();
-  // Recheck every edge of the proposed long route using current doors, props and difficulty.
-  let invalid=false;for(let k=1;k<ids.length;k++){yield;const i=ids[k-1],j=ids[k];if(!navSegment(points[i],points[j],false,true)){bad.add(i*N+j);bad.add(j*N+i);invalid=true;break;}}
+  // Baked links already passed geometry checks. Validate the initial corridor now.
+  let invalid=false,checked=0;
+  for(let k=1;k<ids.length&&checked<1.8;k++){yield;const i=ids[k-1],j=ids[k];if(!navSegment(points[i],points[j],false,true)){bad.add(i*N+j);bad.add(j*N+i);invalid=true;break;}checked+=hd(points[i],points[j]);}
   if(invalid)continue;
   if(!navSegment(start,points[ids[0]],false,true)||!navSegment(points[end],goal,false,true))return null;
   const raw=ids.map(i=>points[i]);raw.push(goal.slice());let from=start,result=[],i=0;
-  while(i<raw.length){let j=i;for(let k=Math.min(raw.length-1,i+12);k>i;k--){if(Math.abs(raw[k][1]-from[1])>=.48||hd(from,raw[k])>=4.5)continue;yield;if(navSegment(from,raw[k],false,true)){j=k;break;}}
-   if(hd(from,raw[j])>.015||Math.abs(from[1]-raw[j][1])>.04){result.push(raw[j].slice());from=raw[j];}i=j+1;}
+  // Compress straight baked runs while preserving corners.
+  while(i<raw.length){let j=i;const a=raw[i],dx=a[0]-from[0],dz=a[2]-from[2],d=Math.hypot(dx,dz);
+   if(d>.015&&i>0)for(let k=i+1;k<Math.min(raw.length-1,i+7);k++){const b=raw[k],ex=b[0]-from[0],ez=b[2]-from[2],len=Math.hypot(ex,ez);if(len>1.5||Math.abs(b[1]-from[1])>.20||Math.abs(dx*ez-dz*ex)/d>.025||dx*ex+dz*ez<=0)break;j=k;}
+   if(hd(from,raw[j])>.015||Math.abs(from[1]-raw[j][1])>.04){result.push(raw[j].slice());from=raw[j];}i=j+1;
+  }
   return result;
  }
  return null;
@@ -893,32 +897,33 @@ function validateUpcomingRoute(p,route,distance=4){let from=p,remaining=distance
 function advanceNavigationCore(){
  if(!navGoal){navJob=null;navWanted=null;return false;}
  if(navBack){if(lineClear(nun.p,navBack)){navPath=[navBack];return false;}navBack=null;navPath=[];navWanted=null;navTime=clock;navRetryUntil=clock;}
- const now=clock,changed=!navWanted||hd(navWanted,navGoal)>.75||Math.abs(navWanted[1]-navGoal[1])>.75;
+ const now=clock,changed=!navWanted||hd(navWanted,navGoal)>1.25||Math.abs(navWanted[1]-navGoal[1])>.75;
  while(navPath.length&&hd(nun.p,navPath[0])<.075&&Math.abs(nun.p[1]-navPath[0][1])<.45)navPath.shift();
- if(now>=(nun.navLookAheadAt||0)){nun.navLookAheadAt=now+.22;const bad=validateUpcomingRoute(nun.p,navPath,8);if(bad>=0){navBlockEdge(bad?navPath[bad-1]:nun.p,navPath[bad]);navPath=navPath.slice(0,bad);navWanted=null;navJob=null;navTime=now;navRetryUntil=now;}}
- if(now>=navDirectAt){navDirectAt=now+(nun.mode==='chasing'?.12:.35);
-  if(hd(nun.p,navGoal)<10&&(stairTransit||Math.abs(nun.p[1]-navGoal[1])<.5)&&lineClear(nun.p,navGoal)){navPath=[navGoal.slice()];navJob=null;navWanted=navGoal.slice();navNoRouteAt=0;navTime=now+.75;return false;}
+ if(now>=(nun.navLookAheadAt||0)){nun.navLookAheadAt=now+.30;const bad=validateUpcomingRoute(nun.p,navPath,2.0);if(bad>=0){navBlockEdge(bad?navPath[bad-1]:nun.p,navPath[bad]);navPath=navPath.slice(0,bad);navWanted=null;navJob=null;navTime=now;navRetryUntil=now;}}
+ if(now>=(nun.navFarCheckAt||0)&&navPath.length>1){nun.navFarCheckAt=now+.65;let from=nun.p,range=0;for(let k=0;k<navPath.length;k++){const to=navPath[k],d=hd(from,to);if(range>=2&&range+d<=8){if(!navSegment(from,to,false,false)){navBlockEdge(from,to);navPath=navPath.slice(0,k);navWanted=null;navJob=null;navTime=now;navRetryUntil=now;}break;}range+=d;from=to;}}
+ if(now>=navDirectAt){navDirectAt=now+(nun.mode==='chasing'?.35:.65);
+  if(hd(nun.p,navGoal)<3.2&&(stairTransit||Math.abs(nun.p[1]-navGoal[1])<.5)&&lineClear(nun.p,navGoal)){navPath=[navGoal.slice()];navJob=null;navWanted=navGoal.slice();navNoRouteAt=0;navTime=now+.75;return false;}
   // Only skip waypoints when the full shortcut is clear; never select one behind us.
-  if(navPath.length>1){for(let k=Math.min(5,navPath.length-1);k>=1;k--){const p=navPath[k];if(hd(nun.p,p)<1.65&&Math.abs(nun.p[1]-p[1])<.45&&lineClear(nun.p,p)){navPath.splice(0,k);break;}}}
+  if(navPath.length>1){for(let k=Math.min(2,navPath.length-1);k>=1;k--){const p=navPath[k];if(hd(nun.p,p)<1.65&&Math.abs(nun.p[1]-p[1])<.45&&lineClear(nun.p,p)){navPath.splice(0,k);break;}}}
  }
  if(navJob&&navPath.length&&(hd(navJob.goal,navGoal)>2.8||Math.abs(navJob.goal[1]-navGoal[1])>.8)&&now-navJob.started>.25){navJob=null;navTime=now;}
  if(!navJob&&now>=navTime&&now>=navRetryUntil&&(!navPath.length||changed)){
   navWanted=navGoal.slice();navJob={started:now,goal:navGoal.slice(),origin:nun.p.slice(),iterator:pathSearch(nun.p.slice(),navGoal.slice())};
  }
  if(!navJob)return false;
- const deadline=performance.now()+3.5;let result;for(let count=0;count<150;count++){result=navJob.iterator.next();if(result.done||performance.now()>=deadline)break;}
+ const deadline=performance.now()+1.2;let result;for(let count=0;count<64;count++){result=navJob.iterator.next();if(result.done||performance.now()>=deadline)break;}
  if(!result?.done)return true;
  const job=navJob;navJob=null;const route=result.value;
  if(route.length){
-  let pick=-1,best=Infinity;for(let k=0;k<route.length;k++){const p=route[k],d=hd(nun.p,p);if(d>4.5||Math.abs(p[1]-nun.p[1])>.48||!lineClear(nun.p,p))continue;if(d<best){best=d;pick=k;}}
-  if(pick>=0){let chosen=-1;for(let k=Math.min(route.length-1,pick+5);k>=pick;k--){if(hd(nun.p,route[k])<4.5&&Math.abs(route[k][1]-nun.p[1])<.48&&lineClear(nun.p,route[k])){chosen=k;break;}}if(chosen>=0){
+  let pick=-1,best=Infinity;for(let k=0;k<Math.min(route.length,8);k++){const p=route[k],d=hd(nun.p,p);if(d>4.5||Math.abs(p[1]-nun.p[1])>.48||!lineClear(nun.p,p))continue;if(d<best){best=d;pick=k;}}
+  if(pick>=0){let chosen=-1;for(let k=Math.min(route.length-1,pick+2);k>=pick;k--){if(hd(nun.p,route[k])<4.5&&Math.abs(route[k][1]-nun.p[1])<.48&&lineClear(nun.p,route[k])){chosen=k;break;}}if(chosen>=0){
    const p=route[chosen],old=navPath[0],reverse=old&&hd(nun.p,old)>.25&&((old[0]-nun.p[0])*(p[0]-nun.p[0])+(old[2]-nun.p[2])*(p[2]-nun.p[2]))<-.04;
-   if(validateUpcomingRoute(nun.p,route.slice(chosen),8)<0){navPath=route.slice(chosen);navNoRouteAt=0;}
+   if(validateUpcomingRoute(nun.p,route.slice(chosen),1.8)<0){navPath=route.slice(chosen);navNoRouteAt=0;}
   }}
  }
  if(!navPath.length){if(!navNoRouteAt)navNoRouteAt=now;navTime=now+.25;}else{navNoRouteAt=0;navTime=now+(nun.mode==='chasing'?.20:.55);}return false;
 }
-function resetNavigationRecovery(){stairTransit=null;navBad.clear();navBack=null;navWanted=null;navNoRouteAt=0;navJob=null;navFailureGoal=null;navFailureCount=0;navFailedAt=-Infinity;navRetryUntil=0;navDirectAt=0;if(nun){nun.progressPos=null;nun.progressAt=clock;nun.stuck=0;nun.navStill=false;nun.navLookAheadAt=0;nun.noPathSince=0;nun.detectPauseUntil=0;}}
+function resetNavigationRecovery(){stairTransit=null;navBad.clear();navBack=null;navWanted=null;navNoRouteAt=0;navJob=null;navFailureGoal=null;navFailureCount=0;navFailedAt=-Infinity;navRetryUntil=0;navDirectAt=0;if(nun){nun.progressPos=null;nun.progressAt=clock;nun.stuck=0;nun.navStill=false;nun.navLookAheadAt=0;nun.navFarCheckAt=0;nun.noPathSince=0;nun.detectPauseUntil=0;}}
 function chooseNavBack(p,target){let best=null,score=-Infinity;const yaw=Math.atan2(target[0]-p[0],target[2]-p[2]);for(const radius of [.45,.8,1.2])for(const offset of [Math.PI,2.35,-2.35,1.57,-1.57,.8,-.8]){const a=yaw+offset,x=p[0]+Math.sin(a)*radius,z=p[2]+Math.cos(a)*radius,y=navFloor(x,z,p[1]),q=[x,y,z];if(!Number.isFinite(y)||!navSegment(p,q,false,false))continue;const wide=!blocked(x,z,y,1.55,.28,true),value=(wide?1:0)+radius*.25+Math.abs(offset)*.08-(navBad.get(navCell(q))>clock?2:0);if(value>score){best=q;score=value;}}return best;}
 function recoverNavigation(target){
  const goal=navGoal?.slice()||target?.slice()||nun.p.slice(),wasBack=!!navBack;navBlockEdge(nun.p,target);navJob=null;navTime=clock+.12;navPath=[];navBack=null;nun.stuck=0;nun.progressAt=clock;nun.progressPos=nun.p.slice();nun.navStill=true;
