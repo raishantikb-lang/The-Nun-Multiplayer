@@ -56,7 +56,7 @@ All original and third-party assets belong to their respective rights holders. T
 
 Model sources: [evil nun 2 key](https://skfb.ly/oFCxK), [evil_nun_1_map is8](https://skfb.ly/oXq6C), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
 
-Contact: [project repository](https://github.com/raishantikb-lang/The-Nun-Multiplayer) or [Brother Alex channel](https://www.youtube.com/@brother-alex).
+Contact: [project repository](https://github.com/raishantikb-lang/The-Nun-Multiplayer) or [Brother Alex channel](https://www.youtube.com/@thealeksander0).
 
 ### Project Support & Rights Holder Contact
 
